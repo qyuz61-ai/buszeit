@@ -1,0 +1,2077 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0F2942" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="BusZeit" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>BusZeit – Arbeitsnachweis</title>
+
+  <!-- Inline PWA Manifest -->
+  <link rel="manifest" href="data:application/manifest+json;charset=utf-8,%7B%22name%22%3A%22BusZeit%20%E2%80%93%20Arbeitsnachweis%22%2C%22short_name%22%3A%22BusZeit%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23F4F6F9%22%2C%22theme_color%22%3A%22%230F2942%22%7D" />
+
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            navy: '#0F2942',
+            navyLight: '#193E63',
+            actionBlue: '#1D63DC',
+            bgSoft: '#F4F6F9',
+            saveGreen: '#15803D',
+            warnOrange: '#C2410C',
+            vacViolet: '#6D28D9',
+            errRed: '#B91C1C',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- html2pdf.js (mit automatischem Fallback auf window.print() falls offline) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #F4F6F9;
+      color: #111827;
+      -webkit-tap-highlight-color: transparent;
+      padding-bottom: 92px;
+    }
+
+    .bz-input, .bz-select {
+      min-height: 52px;
+      font-size: 16px;
+      line-height: 1.3;
+      border-radius: 12px;
+      border: 2px solid #CBD5E1;
+      background-color: #FFFFFF;
+      padding: 0 14px;
+      width: 100%;
+      color: #0F172A;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .bz-input:focus, .bz-select:focus {
+      outline: none;
+      border-color: #1D63DC;
+      box-shadow: 0 0 0 3px rgba(29, 99, 220, 0.16);
+    }
+
+    .bz-btn {
+      min-height: 52px;
+      font-size: 16px;
+      font-weight: 700;
+      border-radius: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 0 16px;
+      transition: transform 0.08s ease, opacity 0.15s ease;
+      cursor: pointer;
+      user-select: none;
+    }
+    .bz-btn:active {
+      transform: scale(0.98);
+    }
+
+    .bz-stepper-btn {
+      min-width: 48px;
+      min-height: 52px;
+      font-size: 20px;
+      font-weight: 700;
+      border-radius: 12px;
+      border: 2px solid #CBD5E1;
+      background-color: #F8FAFC;
+      color: #0F2942;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .bz-stepper-btn:active {
+      background-color: #E2E8F0;
+    }
+
+    /* A4 Druck-Styling (auch Fallback für Offline-PDF) */
+    @media print {
+      @page {
+        size: A4 landscape;
+        margin: 8mm;
+      }
+      body {
+        background: #FFFFFF !important;
+        padding-bottom: 0 !important;
+        margin: 0 !important;
+      }
+      header, nav, #tab-dashboard, #tab-entry, #pdf-controls, #settings-modal, #new-year-modal, #confirm-modal, #toast {
+        display: none !important;
+      }
+      #tab-pdf {
+        display: block !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      #a4-preview-wrapper {
+        box-shadow: none !important;
+        border: none !important;
+        padding: 0 !important;
+        overflow: visible !important;
+      }
+      #a4-preview-content {
+        min-width: 0 !important;
+        width: 100% !important;
+      }
+    }
+  </style>
+</head>
+<body class="antialiased">
+
+  <!-- =========================================================
+       STICKY TOP-HEADER
+  ========================================================== -->
+  <header class="sticky top-0 z-30 bg-navy text-white shadow-md">
+    <div class="max-w-2xl mx-auto px-3 pt-2.5 pb-2">
+      <!-- Obere Zeile: Titel + Jahr-Badge + Einstellungen -->
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0 text-xl">
+            🚌
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h1 class="text-lg font-extrabold tracking-tight leading-none">BusZeit</h1>
+              <button id="btn-header-year" type="button" title="Arbeitsjahr wechseln oder neues Jahr starten"
+                class="px-2.5 py-0.5 rounded-full bg-actionBlue text-white text-xs font-extrabold tracking-wide hover:bg-blue-500 transition">
+                2026
+              </button>
+            </div>
+            <div id="header-driver-name" class="text-xs font-semibold text-blue-100 truncate mt-0.5">Hüseyin</div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <div id="sync-indicator" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 text-xs font-semibold">
+            <span id="sync-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+            <span id="sync-label" class="hidden sm:inline">Lokal</span>
+          </div>
+          <button id="btn-open-settings" type="button" aria-label="Einstellungen öffnen"
+            class="w-11 h-11 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center text-xl transition">
+            ⚙️
+          </button>
+        </div>
+      </div>
+
+      <!-- Untere Zeile im Header: Kompakter Monats-Wähler -->
+      <div class="mt-2.5 flex items-center justify-between gap-2 bg-white/10 rounded-xl p-1">
+        <button id="header-prev-month" type="button" aria-label="Vorheriger Monat"
+          class="w-11 h-10 rounded-lg bg-white/15 hover:bg-white/25 font-extrabold text-lg flex items-center justify-center">
+          ◀
+        </button>
+        <div class="flex items-center gap-2">
+          <span id="header-month-label" class="text-base font-extrabold tracking-wide">Dezember 2026</span>
+          <button id="header-today-btn" type="button"
+            class="px-2 py-0.5 rounded-md bg-white/20 hover:bg-white/30 text-xs font-bold">
+            Heute
+          </button>
+        </div>
+        <button id="header-next-month" type="button" aria-label="Nächster Monat"
+          class="w-11 h-10 rounded-lg bg-white/15 hover:bg-white/25 font-extrabold text-lg flex items-center justify-center">
+          ▶
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- =========================================================
+       HAUPTINHALT
+  ========================================================== -->
+  <main class="max-w-2xl mx-auto px-3 pt-4">
+
+    <!-- =======================================================
+         RUBRIK 1: ÜBERSICHT (DASHBOARD)
+    ======================================================== -->
+    <section id="tab-dashboard" class="space-y-4">
+      <!-- Aktuelle Woche (Mo - So) -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+        <div class="flex items-center justify-between mb-2.5">
+          <h2 id="dash-week-title" class="text-base font-extrabold text-navy">Aktuelle Woche (KW 51)</h2>
+          <span class="text-xs font-semibold text-slate-500">Tag antippen</span>
+        </div>
+        <div id="dash-week-grid" class="grid grid-cols-7 gap-1.5 mb-3"></div>
+        <div class="flex items-center justify-between pt-2.5 border-t border-slate-100 text-sm font-bold text-slate-700">
+          <span>Wochensumme:</span>
+          <span id="dash-week-summary" class="text-navy">0,0 Std. · 0,00 € Spesen</span>
+        </div>
+      </div>
+
+      <!-- 4 Große Kennzahlen-Karten (2x2 Grid) -->
+      <div class="grid grid-cols-2 gap-3">
+        <!-- 1. Monatsstunden -->
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200">
+          <div class="text-xs font-bold text-slate-500 uppercase tracking-wide">Monatsstunden</div>
+          <div id="kpi-month-hours" class="mt-1 text-xl sm:text-2xl font-extrabold text-navy">0,0 / 190 Std.</div>
+          <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden mt-2.5">
+            <div id="kpi-progress-bar" class="h-full bg-actionBlue rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- 2. Monat Offen -->
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200">
+          <div class="text-xs font-bold text-slate-500 uppercase tracking-wide">Monat Offen</div>
+          <div id="kpi-month-offen" class="mt-1 text-2xl font-extrabold text-saveGreen">0,0 Std.</div>
+          <div class="mt-1 text-xs font-medium text-slate-500">Total minus Soll</div>
+        </div>
+
+        <!-- 3. Stundenkonto (Gesamt) -->
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200">
+          <div class="text-xs font-bold text-slate-500 uppercase tracking-wide">Stundenkonto</div>
+          <div id="kpi-std-gesamt" class="mt-1 text-2xl font-extrabold text-navy">0,0 Std.</div>
+          <div id="kpi-vortrag-note" class="mt-1 text-xs font-medium text-slate-500">inkl. Vortrag +66,0 Std.</div>
+        </div>
+
+        <!-- 4. Spesen & Zuschläge -->
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200">
+          <div class="text-xs font-bold text-slate-500 uppercase tracking-wide">Spesen &amp; So-Zuschl.</div>
+          <div id="kpi-money-total" class="mt-1 text-2xl font-extrabold text-saveGreen">0,00 €</div>
+          <div id="kpi-money-detail" class="mt-1 text-xs font-medium text-slate-600">Spesen: 0 € · So: 0 €</div>
+        </div>
+      </div>
+
+      <!-- Schnell-Button: Heutigen Tag eintragen -->
+      <button id="btn-quick-today" type="button" class="bz-btn w-full bg-actionBlue hover:bg-blue-700 text-white shadow-sm">
+        + Heutigen Tag eintragen
+      </button>
+
+      <!-- Monatsübersicht (Tagesliste) -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+          <h2 id="dash-list-title" class="text-base font-extrabold text-navy">Tagesübersicht</h2>
+          <span id="dash-list-count" class="text-xs font-bold text-slate-500">0 Einträge</span>
+        </div>
+        <div id="dash-month-list" class="divide-y divide-slate-100"></div>
+      </div>
+    </section>
+
+    <!-- =======================================================
+         RUBRIK 2: EINTRAG (EINFACHE EINGABE MIT DROPDOWNS)
+    ======================================================== -->
+    <section id="tab-entry" class="hidden space-y-4">
+      <!-- Datums-Auswahl -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+        <label for="entry-date" class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-2">Datum auswählen</label>
+        <div class="flex items-center gap-2">
+          <button id="entry-prev-day" type="button" class="bz-stepper-btn px-3" aria-label="Vorheriger Tag">◀</button>
+          <input id="entry-date" type="date" class="bz-input text-center font-bold flex-1" />
+          <button id="entry-next-day" type="button" class="bz-stepper-btn px-3" aria-label="Nächster Tag">▶</button>
+        </div>
+        <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+          <span id="entry-date-info" class="text-sm font-extrabold text-navy">Sonntag · KW 51</span>
+          <span id="entry-holiday-badge" class="hidden px-2.5 py-1 rounded-full text-xs font-bold bg-red-100 text-errRed border border-red-200"></span>
+        </div>
+      </div>
+
+      <!-- Einsatzart-Dropdown -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+        <label for="entry-type" class="block text-base font-extrabold text-navy mb-2">Einsatzart</label>
+        <select id="entry-type" class="bz-select font-bold">
+          <option value="Reise">🚌 Reiseverkehr</option>
+          <option value="Linie">🚏 Linien- / Regelverkehr</option>
+          <option value="Kombi">🔄 Kombi (Linie + Reise)</option>
+          <option value="Urlaub">🏖️ Urlaub (9 Std.)</option>
+          <option value="Feiertag">🎉 Feiertag (frei / bezahlt, 9 Std.)</option>
+          <option value="Frei">🛋️ Frei (0 Std.)</option>
+          <option value="Krank">🤒 Krank (9 Std.)</option>
+        </select>
+      </div>
+
+      <!-- BEREICH LINIENVERKEHR -->
+      <div id="sec-linie" class="hidden bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3.5">
+        <h3 class="text-base font-extrabold text-navy border-b border-slate-100 pb-2">🚏 Linien- / Regelverkehr</h3>
+        <div>
+          <label for="linie-preset" class="block text-sm font-bold text-slate-700 mb-1">Linien-Vorlage</label>
+          <select id="linie-preset" class="bz-select">
+            <option value="">-- Vorlage auswählen --</option>
+            <option value="69">69 (11:30–18:30 · 7 Std.)</option>
+            <option value="69_lang">69 lang (05:30–18:00 · 10 Std. · 14 €)</option>
+            <option value="69_schwimm">69 + Schwimmen (05:30–18:30 · 11 Std. · 14 €)</option>
+            <option value="6521">6521 (10:45–20:45 · 9 Std. · 14 €)</option>
+            <option value="6521_F">6521 F (06:00–20:45 · 12 Std. · 14 €)</option>
+            <option value="6610">6610 (14:15–21:00 · 7 Std.)</option>
+            <option value="SEV">SEV (21:00–05:00 · 8 Std. · 14 €)</option>
+            <option value="69_SEV">69/SEV (11:30–01:00 · 11 Std. · 14 €)</option>
+            <option value="316/311">316/311 (05:15–18:15 · 11 Std. · 14 €)</option>
+            <option value="311/316">311/316 (06:00–21:00 · 13 Std. · 14 €)</option>
+            <option value="305/314">305/314 (04:30–20:00 · 13 Std. · 14 €)</option>
+            <option value="342">342 (06:00–18:00 · 11 Std. · 14 €)</option>
+            <option value="318">318 (05:00–14:30 · 9 Std. · 14 €)</option>
+            <option value="361/364">361/364 (08:00–21:00 · 12 Std. · 14 €)</option>
+            <option value="68">68 (15:00–22:00 · 7 Std.)</option>
+            <option value="__custom__">Eigene Linie eingeben...</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="linie-art" class="block text-sm font-bold text-slate-700 mb-1">Dienst / Linie</label>
+          <input id="linie-art" type="text" placeholder="z.B. 69, 6521 F, SEV..." class="bz-input" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="linie-von" class="block text-sm font-bold text-slate-700 mb-1">Von</label>
+            <input id="linie-von" type="time" class="bz-input text-center font-bold" />
+          </div>
+          <div>
+            <label for="linie-bis" class="block text-sm font-bold text-slate-700 mb-1">Bis</label>
+            <input id="linie-bis" type="time" class="bz-input text-center font-bold" />
+          </div>
+        </div>
+
+        <div>
+          <label for="linie-std" class="block text-sm font-bold text-slate-700 mb-1">Anz. Std. (Linie)</label>
+          <div class="flex items-center gap-2">
+            <button type="button" class="bz-stepper-btn" data-step-target="linie-std" data-step="-0.5">−</button>
+            <input id="linie-std" type="number" step="0.5" min="0" max="24" value="0" class="bz-input text-center font-extrabold text-saveGreen flex-1" />
+            <button type="button" class="bz-stepper-btn" data-step-target="linie-std" data-step="0.5">+</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- BEREICH REISEVERKEHR -->
+      <div id="sec-reise" class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3.5">
+        <h3 class="text-base font-extrabold text-warnOrange border-b border-slate-100 pb-2">🚌 Reiseverkehr</h3>
+
+        <div>
+          <label for="reise-preset" class="block text-sm font-bold text-slate-700 mb-1">Reiseziel (häufige Ziele)</label>
+          <select id="reise-preset" class="bz-select">
+            <option value="">-- Ziel auswählen oder unten eintippen --</option>
+            <option value="Venedig I">Venedig I</option>
+            <option value="Amsterdam NL">Amsterdam NL</option>
+            <option value="Wien A">Wien A</option>
+            <option value="Chur CH">Chur CH</option>
+            <option value="Luzern CH">Luzern CH</option>
+            <option value="Zürich CH">Zürich CH</option>
+            <option value="Reinfall CH">Reinfall CH</option>
+            <option value="Prag CZ">Prag CZ</option>
+            <option value="Straßburg F">Straßburg F</option>
+            <option value="Paris F">Paris F</option>
+            <option value="Colmar F">Colmar F</option>
+            <option value="Gardasee I">Gardasee I</option>
+            <option value="Sanremo I">Sanremo I</option>
+            <option value="Den Haag NL">Den Haag NL</option>
+            <option value="Prerow">Prerow</option>
+            <option value="Berlin">Berlin</option>
+            <option value="Frankfurt">Frankfurt</option>
+            <option value="Heidelberg">Heidelberg</option>
+            <option value="Stuttgart">Stuttgart</option>
+            <option value="Waiblingen / Stihl">Waiblingen / Stihl</option>
+            <option value="Pfalz">Pfalz</option>
+            <option value="Mainz">Mainz</option>
+            <option value="Elterlein">Elterlein</option>
+            <option value="Esslingen">Esslingen</option>
+            <option value="Karlsruhe">Karlsruhe</option>
+            <option value="Ulm">Ulm</option>
+            <option value="Baden-Baden">Baden-Baden</option>
+            <option value="__custom__">Eigene Eingabe...</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="reise-art" class="block text-sm font-bold text-slate-700 mb-1">Ziel / Art der Fahrt</label>
+          <input id="reise-art" type="text" placeholder="z.B. Wien A, Straßburg F..." class="bz-input" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="reise-von" class="block text-sm font-bold text-slate-700 mb-1">Von</label>
+            <input id="reise-von" type="time" class="bz-input text-center font-bold" />
+          </div>
+          <div>
+            <label for="reise-bis" class="block text-sm font-bold text-slate-700 mb-1">Bis</label>
+            <input id="reise-bis" type="time" class="bz-input text-center font-bold" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="reise-einsatz" class="block text-sm font-bold text-slate-700 mb-1">Einsatz Std.</label>
+            <div class="flex items-center gap-2">
+              <button type="button" class="bz-stepper-btn" data-step-target="reise-einsatz" data-step="-0.5">−</button>
+              <input id="reise-einsatz" type="number" step="0.5" min="0" max="24" value="0" class="bz-input text-center font-extrabold flex-1" />
+              <button type="button" class="bz-stepper-btn" data-step-target="reise-einsatz" data-step="0.5">+</button>
+            </div>
+          </div>
+          <div>
+            <label for="reise-bezahlt" class="block text-sm font-bold text-slate-700 mb-1">Bezahlte Std.</label>
+            <div class="flex items-center gap-2">
+              <button type="button" class="bz-stepper-btn" data-step-target="reise-bezahlt" data-step="-0.5">−</button>
+              <input id="reise-bezahlt" type="number" step="0.5" min="0" max="24" value="0" class="bz-input text-center font-extrabold text-saveGreen flex-1" />
+              <button type="button" class="bz-stepper-btn" data-step-target="reise-bezahlt" data-step="0.5">+</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BEREICH PAUSCHAL (URLAUB / FEIERTAG / KRANK) -->
+      <div id="sec-pauschal" class="hidden bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+        <h3 id="pauschal-title" class="text-base font-extrabold text-vacViolet">🏖️ Urlaub</h3>
+        <label for="pauschal-std" class="block text-sm font-bold text-slate-700">Angerechnete Stunden (Standard: 9,0 Std.)</label>
+        <div class="flex items-center gap-2">
+          <button type="button" class="bz-stepper-btn" data-step-target="pauschal-std" data-step="-0.5">−</button>
+          <input id="pauschal-std" type="number" step="0.5" min="0" max="24" value="9" class="bz-input text-center font-extrabold text-saveGreen flex-1" />
+          <button type="button" class="bz-stepper-btn" data-step-target="pauschal-std" data-step="0.5">+</button>
+        </div>
+      </div>
+
+      <!-- BEREICH SPESEN & ZUSCHLÄGE -->
+      <div id="sec-extras" class="space-y-4">
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+          <label for="spesen-preset" class="block text-base font-extrabold text-navy">💶 Spesen</label>
+          <select id="spesen-preset" class="bz-select">
+            <option value="0">Keine (0,00 €)</option>
+            <option value="14">14,00 € (Inland &gt;8h)</option>
+            <option value="15.4">15,40 €</option>
+            <option value="21">21,00 €</option>
+            <option value="21.4">21,40 €</option>
+            <option value="22.4">22,40 € (Inland 24h / Übern.)</option>
+            <option value="27">27,00 €</option>
+            <option value="30.4">30,40 €</option>
+            <option value="34">34,00 €</option>
+            <option value="34.4">34,40 €</option>
+            <option value="35.4">35,40 €</option>
+            <option value="36">36,00 €</option>
+            <option value="39">39,00 €</option>
+            <option value="41">41,00 €</option>
+            <option value="custom">Eigener Betrag (€)...</option>
+          </select>
+          <div id="spesen-custom-wrap" class="hidden">
+            <input id="spesen-custom" type="number" step="0.1" min="0" placeholder="Betrag in € eingeben..." class="bz-input font-bold" />
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+          <h3 class="text-base font-extrabold text-navy">⭐ Zuschläge</h3>
+
+          <!-- Sonntagszuschlag 30% -->
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+            <label class="flex items-center justify-between gap-2 cursor-pointer">
+              <div class="flex items-center gap-3">
+                <input id="zuschlag-so-check" type="checkbox" class="w-6 h-6 accent-actionBlue rounded" />
+                <span class="text-sm font-bold text-slate-900">Sonntagszuschlag (30%)</span>
+              </div>
+              <span id="zuschlag-so-rate" class="text-xs font-bold text-slate-500">7,05 €/Std.</span>
+            </label>
+            <div id="zuschlag-so-wrap" class="hidden flex items-center gap-2 pt-1">
+              <span class="text-sm font-bold text-slate-600">Betrag (€):</span>
+              <input id="zuschlag-so-val" type="number" step="0.01" min="0" class="bz-input font-extrabold text-saveGreen flex-1" />
+            </div>
+          </div>
+
+          <!-- Feiertag & Nacht -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="zuschlag-ft" class="block text-sm font-bold text-slate-700 mb-1">Feiertagszuschlag (100%)</label>
+              <input id="zuschlag-ft" type="text" placeholder="z.B. Feiertag 100%" class="bz-input" />
+            </div>
+            <div>
+              <label for="zuschlag-na" class="block text-sm font-bold text-slate-700 mb-1">Nachtzuschlag (25%)</label>
+              <input id="zuschlag-na" type="text" placeholder="z.B. 4 Std. oder €" class="bz-input" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Speichern & Löschen -->
+      <div class="space-y-3 pt-1">
+        <button id="btn-save-entry" type="button" class="bz-btn w-full bg-saveGreen hover:bg-green-800 text-white shadow-md">
+          ✅ Speichern
+        </button>
+        <button id="btn-delete-entry" type="button" class="hidden bz-btn w-full bg-white border-2 border-red-200 text-errRed hover:bg-red-50">
+          🗑️ Eintrag löschen
+        </button>
+      </div>
+    </section>
+
+    <!-- =======================================================
+         RUBRIK 3: PDF & EXPORT
+    ======================================================== -->
+    <section id="tab-pdf" class="hidden space-y-4">
+      <div id="pdf-controls" class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+        <button id="btn-pdf-download" type="button" class="bz-btn w-full bg-navy hover:bg-navyLight text-white shadow-sm">
+          📄 Als PDF speichern
+        </button>
+        <button id="btn-pdf-share" type="button" class="bz-btn w-full bg-saveGreen hover:bg-green-800 text-white shadow-sm">
+          ✉️ An Arbeitgeber senden
+        </button>
+        <button id="btn-csv-download" type="button" class="bz-btn w-full bg-white border-2 border-slate-300 text-navy hover:bg-slate-50">
+          📊 CSV für Google Tabellen
+        </button>
+        <p class="text-xs text-slate-500 text-center">Tipp: Die A4-Vorschau unten kannst du auf dem Handy nach links/rechts wischen.</p>
+      </div>
+
+      <!-- Live A4-Vorschau -->
+      <div id="a4-preview-wrapper" class="bg-white rounded-2xl shadow-md border border-slate-300 p-4 overflow-x-auto">
+        <div id="a4-preview-content" class="min-w-[900px] text-slate-900"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =========================================================
+       STICKY BOTTOM NAVIGATION (3 RUBRIKEN)
+  ========================================================== -->
+  <nav class="fixed bottom-0 left-0 right-0 z-30 bg-white border-t-2 border-slate-200 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]">
+    <div class="max-w-2xl mx-auto grid grid-cols-3 h-20">
+      <button type="button" data-tab="dashboard" class="nav-btn flex flex-col items-center justify-center gap-1 text-navy font-extrabold border-t-4 border-navy">
+        <span class="text-2xl leading-none">📊</span>
+        <span class="text-xs sm:text-sm">Übersicht</span>
+      </button>
+      <button type="button" data-tab="entry" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-500 font-bold border-t-4 border-transparent">
+        <span class="text-2xl leading-none">✏️</span>
+        <span class="text-xs sm:text-sm">Eintrag</span>
+      </button>
+      <button type="button" data-tab="pdf" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-500 font-bold border-t-4 border-transparent">
+        <span class="text-2xl leading-none">📄</span>
+        <span class="text-xs sm:text-sm">PDF</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- =========================================================
+       EINSTELLUNGEN MODAL
+  ========================================================== -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-black/55 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-5">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3 sticky top-0 bg-white z-10">
+        <h2 class="text-xl font-extrabold text-navy">⚙️ Einstellungen</h2>
+        <button id="btn-close-settings" type="button" class="w-11 h-11 rounded-xl bg-slate-100 text-slate-700 font-extrabold text-xl flex items-center justify-center">✕</button>
+      </div>
+
+      <!-- 1. ARBEITSJAHR & JAHRESWECHSEL (PROMINENT OBEN) -->
+      <div class="p-4 rounded-2xl bg-blue-50 border-2 border-blue-200 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-extrabold text-navy">📅 Arbeitsjahr &amp; Jahreswechsel</h3>
+          <span id="set-active-year-badge" class="px-2.5 py-0.5 rounded-full bg-navy text-white text-xs font-extrabold">2026</span>
+        </div>
+
+        <div>
+          <label for="set-year-switch" class="block text-sm font-bold text-slate-700 mb-1">Aktives Arbeitsjahr wählen</label>
+          <select id="set-year-switch" class="bz-select font-bold"></select>
+        </div>
+
+        <div class="p-3 rounded-xl bg-white border border-blue-200 flex items-center justify-between">
+          <div>
+            <div class="text-xs font-bold text-slate-500 uppercase">Endstand Dezember <span id="set-dec-year-label">2026</span></div>
+            <div class="text-xs text-slate-500">Std-Gesamt am Jahresende</div>
+          </div>
+          <div id="set-dec-balance" class="text-xl font-extrabold text-errRed">-94,0 Std.</div>
+        </div>
+
+        <button id="btn-open-new-year" type="button" class="bz-btn w-full bg-actionBlue hover:bg-blue-700 text-white shadow-sm">
+          ✨ Neues Arbeitsjahr <span id="btn-new-year-num">2027</span> starten
+        </button>
+      </div>
+
+      <!-- 2. FAHRER & ABRECHNUNG -->
+      <div class="space-y-3">
+        <h3 class="text-base font-extrabold text-navy border-b border-slate-100 pb-1.5">👤 Fahrer &amp; Abrechnung</h3>
+        <div>
+          <label for="set-driver" class="block text-sm font-bold text-slate-700 mb-1">Fahrername</label>
+          <input id="set-driver" type="text" class="bz-input" />
+        </div>
+        <div>
+          <label for="set-email" class="block text-sm font-bold text-slate-700 mb-1">Arbeitgeber E-Mail</label>
+          <input id="set-email" type="email" placeholder="buero@busunternehmen.de" class="bz-input" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="set-target" class="block text-sm font-bold text-slate-700 mb-1">Sollstunden / Monat</label>
+            <input id="set-target" type="number" step="1" class="bz-input font-bold" />
+          </div>
+          <div>
+            <label for="set-rate" class="block text-sm font-bold text-slate-700 mb-1">Stundenlohn (€)</label>
+            <input id="set-rate" type="number" step="0.1" class="bz-input font-bold" />
+            <div id="set-rate-hint" class="text-xs font-semibold text-saveGreen mt-1">30% So-Zuschlag = 7,05 €/Std.</div>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="set-vac-hours" class="block text-sm font-bold text-slate-700 mb-1">Urlaub / FT Std.</label>
+            <input id="set-vac-hours" type="number" step="0.5" class="bz-input font-bold" />
+          </div>
+          <div>
+            <label for="set-carryover" class="block text-sm font-bold text-slate-700 mb-1">Jahres-Vortrag (Std.)</label>
+            <input id="set-carryover" type="number" step="0.5" class="bz-input font-bold" />
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. GOOGLE DRIVE ANBINDUNG -->
+      <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+        <h3 class="text-base font-extrabold text-navy">☁️ Google Drive Anbindung</h3>
+        <div>
+          <label for="set-gas-url" class="block text-sm font-bold text-slate-700 mb-1">Google Apps Script Web-App URL</label>
+          <input id="set-gas-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="bz-input text-sm" />
+        </div>
+        <div>
+          <label for="set-sheet-url" class="block text-sm font-bold text-slate-700 mb-1">Link zur Google-Tabelle (optional)</label>
+          <input id="set-sheet-url" type="url" placeholder="https://docs.google.com/spreadsheets/d/..." class="bz-input text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-drive-load" type="button" class="bz-btn bg-white border-2 border-navy text-navy text-sm">
+            ⬇️ Jahr laden
+          </button>
+          <button id="btn-drive-push" type="button" class="bz-btn bg-navy text-white text-sm">
+            ⬆️ Jahr senden
+          </button>
+        </div>
+
+        <details class="rounded-xl bg-white border border-slate-200 p-3">
+          <summary class="text-sm font-bold text-actionBlue cursor-pointer select-none">
+            📋 Google Apps Script Code anzeigen &amp; kopieren
+          </summary>
+          <div class="mt-2.5 space-y-2">
+            <p class="text-xs text-slate-600">
+              In deiner Google-Tabelle unter <strong>Erweiterungen → Apps Script</strong> einfügen und als <strong>Web-App</strong> („Jeder“ hat Zugriff) bereitstellen:
+            </p>
+            <textarea id="gas-code-box" readonly rows="8" class="w-full text-xs font-mono bg-slate-900 text-emerald-300 p-2.5 rounded-xl"></textarea>
+            <button id="btn-copy-gas" type="button" class="bz-btn w-full bg-slate-800 text-white text-sm">
+              📋 Code in Zwischenablage kopieren
+            </button>
+          </div>
+        </details>
+      </div>
+
+      <!-- SPEICHERN BUTTON -->
+      <button id="btn-save-settings" type="button" class="bz-btn w-full bg-saveGreen hover:bg-green-800 text-white shadow-md">
+        ✅ Einstellungen speichern
+      </button>
+
+      <!-- 4. DATENSICHERUNG -->
+      <div class="pt-3 border-t border-slate-200 space-y-2.5">
+        <h3 class="text-base font-extrabold text-navy">💾 Datensicherung &amp; Import</h3>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-export-json" type="button" class="bz-btn bg-white border-2 border-slate-300 text-slate-800 text-sm">
+            💾 JSON-Backup
+          </button>
+          <label class="bz-btn bg-white border-2 border-slate-300 text-slate-800 text-sm cursor-pointer">
+            📂 JSON-Import
+            <input id="input-import-json" type="file" accept=".json" class="hidden" />
+          </label>
+        </div>
+        <label class="bz-btn w-full bg-white border-2 border-slate-300 text-slate-800 text-sm cursor-pointer">
+          📊 Monats-CSV importieren (Google Tabelle)
+          <input id="input-import-csv" type="file" accept=".csv" class="hidden" />
+        </label>
+        <button id="btn-reset-2026" type="button" class="bz-btn w-full bg-red-50 border-2 border-red-200 text-errRed text-sm">
+          🔄 Auf 2026-Originaldaten zurücksetzen
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       NEUES ARBEITSJAHR STARTEN MODAL
+  ========================================================== -->
+  <div id="new-year-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl p-5 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <h3 class="text-xl font-extrabold text-navy">✨ Neues Arbeitsjahr starten</h3>
+        <button id="btn-close-new-year" type="button" class="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 font-bold">✕</button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label for="ny-year" class="block text-sm font-bold text-slate-700 mb-1">Neues Arbeitsjahr</label>
+          <input id="ny-year" type="number" step="1" class="bz-input font-extrabold text-navy" />
+        </div>
+
+        <div>
+          <label for="ny-carryover" class="block text-sm font-bold text-slate-700 mb-1">Übernommene offene Stunden aus Dezember</label>
+          <input id="ny-carryover" type="number" step="0.5" class="bz-input font-extrabold text-errRed" />
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-sm text-amber-950 leading-relaxed">
+          Für das Jahr <strong id="ny-info-year">2027</strong> wird eine komplett neue, leere Tabelle erstellt. Alle alten Tageseinträge bleiben unberührt – im neuen Jahr wird sauber bei Null gestartet, nur die offenen Stunden aus dem Dezember werden übernommen.
+        </div>
+
+        <label class="flex items-center gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+          <input id="ny-keep-archive" type="checkbox" checked class="w-6 h-6 accent-actionBlue rounded" />
+          <span class="text-sm font-bold text-slate-800">
+            Altes Jahr (<span id="ny-old-year-label">2026</span>) im Archiv zum Nachschauen behalten
+          </span>
+        </label>
+
+        <button id="btn-ny-backup" type="button" class="bz-btn w-full bg-white border-2 border-slate-300 text-navy text-sm">
+          💾 Vorher Backup von <span id="ny-backup-year">2026</span> speichern
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 gap-2.5 pt-2">
+        <button id="btn-ny-confirm" type="button" class="bz-btn w-full bg-saveGreen hover:bg-green-800 text-white shadow-md">
+          Neues Jahr <span id="ny-confirm-year">2027</span> jetzt anlegen
+        </button>
+        <button id="btn-ny-cancel" type="button" class="bz-btn w-full bg-slate-100 text-slate-700">
+          Abbrechen
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       BESTÄTIGUNGS-MODAL (KEIN confirm())
+  ========================================================== -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl p-5 shadow-2xl space-y-4">
+      <h3 id="confirm-title" class="text-lg font-extrabold text-navy">Bestätigen</h3>
+      <p id="confirm-msg" class="text-sm text-slate-700 leading-relaxed"></p>
+      <div class="grid grid-cols-2 gap-3">
+        <button id="confirm-cancel" type="button" class="bz-btn bg-slate-100 text-slate-800 text-sm">Abbrechen</button>
+        <button id="confirm-ok" type="button" class="bz-btn bg-errRed text-white text-sm">Bestätigen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       TOAST (KEIN alert())
+  ========================================================== -->
+  <div id="toast" class="hidden fixed top-24 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl shadow-xl font-bold text-sm text-white bg-saveGreen text-center max-w-[90vw]"></div>
+
+  <!-- =========================================================
+       JAVASCRIPT LOGIK
+  ========================================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'buszeit_v2_data';
+      const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+      const WD_SHORT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+      const WD_LONG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+
+      // =======================================================
+      // EXAKTE 2026-DATENQUELLE (327 EINTRÄGE, OHNE 2026-06-22)
+      // =======================================================
+      const SEED_2026 = {
+        "2026-01-01":{"t":"Feiertag","ls":9},"2026-01-02":{"t":"Linie","lv":"06:00","lb":"20:45","la":"6521 F","ls":12,"sp":14},"2026-01-03":{"t":"Reise","rv":"06:00","rb":"18:00","ra":"Elterlein","re":12,"rbs":11,"sp":14},"2026-01-04":{"t":"Reise","rv":"09:00","rb":"21:00","ra":"Elterlein","re":12,"rbs":10,"sp":22.4,"so":70.5},"2026-01-05":{"t":"Reise","rv":"08:00","rb":"18:00","ra":"Elterlein","re":10,"rbs":9,"sp":14},"2026-01-06":{"t":"Feiertag","ls":9},"2026-01-07":{"t":"Frei"},"2026-01-08":{"t":"Frei"},"2026-01-09":{"t":"Frei"},"2026-01-10":{"t":"Reise","rv":"13:30","rb":"02:00","ra":"schellbronn","re":12.5,"rbs":9,"sp":14},"2026-01-11":{"t":"Reise","rbs":2,"so":14.1},"2026-01-12":{"t":"Frei"},"2026-01-13":{"t":"Frei"},"2026-01-14":{"t":"Frei"},"2026-01-15":{"t":"Frei"},"2026-01-16":{"t":"Frei"},"2026-01-17":{"t":"Reise","rv":"03:30","rb":"01:30","ra":"Chur CH","re":22,"rbs":14.5,"sp":14},"2026-01-18":{"t":"Reise","rbs":1.5,"so":10.575},"2026-01-19":{"t":"Frei"},"2026-01-20":{"t":"Frei"},"2026-01-21":{"t":"Linie","lv":"05:30","lb":"18:00","la":"69","ls":10,"sp":14},"2026-01-22":{"t":"Frei"},"2026-01-23":{"t":"Reise","rv":"07:15","rb":"13:15","ra":"wernau","re":6,"rbs":6},"2026-01-24":{"t":"Reise","rv":"04:00","rb":"23:00","ra":"Riezlern A","re":19,"rbs":16,"sp":14},"2026-01-25":{"t":"Reise","rv":"16:00","rb":"23:00","ra":"illertal  Ablöse","re":7,"rbs":7,"so":49.35},"2026-01-26":{"t":"Frei"},"2026-01-27":{"t":"Reise","rv":"07:30","rb":"14:00","ra":"Esslingen","re":6.5,"rbs":6},"2026-01-28":{"t":"Reise","rv":"06:45","rb":"12:30","ra":"Esslingen","re":6,"rbs":6},"2026-01-29":{"t":"Frei"},"2026-01-30":{"t":"Frei"},"2026-01-31":{"t":"Linie","lv":"14:15","lb":"21:15","la":"6610","ls":7},
+        "2026-02-01":{"t":"Reise","rv":"04:00","rb":"21:00","ra":"sonnenkopf A","re":17,"rbs":14,"sp":14,"so":98.7},"2026-02-02":{"t":"Frei"},"2026-02-03":{"t":"Urlaub","ls":9},"2026-02-04":{"t":"Reise","rv":"07:15","rb":"20:30","ra":"Dettingen Erms","re":13,"rbs":11,"sp":14},"2026-02-05":{"t":"Urlaub","ls":9},"2026-02-06":{"t":"Frei"},"2026-02-07":{"t":"Reise","rv":"07:00","rb":"23:00","ra":"Heidelberg","re":16,"rbs":13.5,"sp":14},"2026-02-08":{"t":"Reise","rv":"14:30","rb":"21:30","ra":"Stuttgart","re":7,"rbs":7,"so":49.35},"2026-02-09":{"t":"Frei"},"2026-02-10":{"t":"Reise","rv":"06:30","rb":"14:30","ra":"Ludwigsburg","re":8,"rbs":8,"sp":14},"2026-02-11":{"t":"Urlaub","ls":9},"2026-02-12":{"t":"Urlaub","ls":9},"2026-02-13":{"t":"Urlaub","ls":9},"2026-02-14":{"t":"Frei"},"2026-02-15":{"t":"Reise","rv":"08:30","rb":"20:30","ra":"Alpirsbach","re":12,"rbs":10,"sp":14,"so":70.5},"2026-02-16":{"t":"Reise","rv":"08:45","rb":"19:45","ra":"Poppenweiler","re":11,"rbs":10,"sp":14},"2026-02-18":{"t":"Linie","lv":"10:45","lb":"20:45","la":"6521","ls":9,"sp":14},"2026-02-19":{"t":"Linie","lv":"10:45","lb":"20:45","la":"6521","ls":9,"sp":14},"2026-02-20":{"t":"Frei"},"2026-02-21":{"t":"Frei"},"2026-02-22":{"t":"Frei"},"2026-02-23":{"t":"Reise","rv":"06:30","rb":"15:00","ra":"Breuberg","re":8.5,"rbs":8,"sp":14},"2026-02-24":{"t":"Frei"},"2026-02-26":{"t":"Reise","rv":"07:45","rb":"15:45","ra":"Breuberg","re":8,"rbs":8,"sp":14},"2026-02-27":{"t":"Linie","lv":"11:30","lb":"18:30","la":"69","ls":7},
+        "2026-03-02":{"t":"Reise","rv":"04:45","rb":"17:45","ra":"Zürich Ch","re":13,"rbs":11,"sp":35.4},"2026-03-03":{"t":"Reise","rv":"08:00","rb":"22:30","ra":"WN Stihl","re":14.5,"rbs":12,"sp":35.4},"2026-03-04":{"t":"Reise","rv":"08:15","rb":"22:15","ra":"WN Stihl","re":14,"rbs":12,"sp":22.4},"2026-03-05":{"t":"Reise","rv":"09:00","rb":"16:00","ra":"WN Stihl","re":7,"rbs":7},"2026-03-06":{"t":"Reise","rv":"16:00","rb":"00:30","ra":"SI Stuttgart","re":8.5,"rbs":8,"sp":14},"2026-03-07":{"t":"Frei"},"2026-03-08":{"t":"Frei"},"2026-03-09":{"t":"Frei"},"2026-03-10":{"t":"Frei"},"2026-03-11":{"t":"Linie","lv":"11:30","lb":"18:30","la":"69","ls":7},"2026-03-12":{"t":"Reise","rv":"06:30","rb":"16:30","ra":"Esslingen +we","re":10,"rbs":9,"sp":14},"2026-03-13":{"t":"Frei"},"2026-03-14":{"t":"Reise","rv":"04:15","rb":"22:30","ra":"Mellau  A","re":18,"rbs":15,"sp":14},"2026-03-15":{"t":"Frei"},"2026-03-16":{"t":"Kombi","lv":"11:30","lb":"18:30","la":"69","ls":7,"rv":"07:00","rb":"13:00","ra":"Stuttgart","re":6,"rbs":6},"2026-03-18":{"t":"Frei"},"2026-03-19":{"t":"Frei"},"2026-03-20":{"t":"Frei"},"2026-03-21":{"t":"Frei"},"2026-03-22":{"t":"Frei"},"2026-03-24":{"t":"Reise","rv":"06:15","rb":"21:15","ra":"Weißenburg F","re":15,"rbs":13,"sp":14},"2026-03-27":{"t":"Linie","lv":"11:30","lb":"18:30","la":"69","ls":7},"2026-03-28":{"t":"Reise","rv":"02:45","rb":"20:00","ra":"Prag","re":17,"rbs":14,"sp":21},"2026-03-29":{"t":"Reise","rv":"08:00","rb":"23:30","ra":"Prag","re":15.5,"rbs":13,"sp":15.4,"so":91.65},"2026-03-30":{"t":"Frei"},"2026-03-31":{"t":"Frei"},
+        "2026-04-01":{"t":"Frei"},"2026-04-02":{"t":"Frei"},"2026-04-03":{"t":"Reise","rv":"02:00","rb":"21:00","ra":"venedig I","re":19,"rbs":16,"sp":27,"ft":"Feiertag 100%"},"2026-04-04":{"t":"Reise","rv":"08:00","rb":"21:00","ra":"venedig I","re":12,"rbs":10,"sp":34.4},"2026-04-05":{"t":"Reise","rv":"08:00","rb":"01:30","ra":"venedig I","re":17.5,"rbs":14,"sp":21.4,"so":98.7},"2026-04-06":{"t":"Feiertag","ls":9},"2026-04-07":{"t":"Urlaub","ls":9},"2026-04-08":{"t":"Urlaub","ls":9},"2026-04-09":{"t":"Urlaub","ls":9},"2026-04-10":{"t":"Urlaub","ls":9},"2026-04-11":{"t":"Frei"},"2026-04-12":{"t":"Frei"},"2026-04-13":{"t":"Frei"},"2026-04-14":{"t":"Frei"},"2026-04-15":{"t":"Reise","rv":"06:30","rb":"20:30","ra":"Insel Mainau","re":14,"rbs":12,"sp":14},"2026-04-16":{"t":"Linie","lv":"11:30","lb":"18:30","ls":7},"2026-04-17":{"t":"Frei"},"2026-04-18":{"t":"Reise","rv":"01:00","rb":"21:00","ra":"AmsterdamNL","re":20,"rbs":16,"sp":39},"2026-04-19":{"t":"Reise","rv":"07:30","rb":"00:30","ra":"AmsterdamNL","re":17,"rbs":14,"sp":21.4,"so":98.7},"2026-04-20":{"t":"Frei"},"2026-04-21":{"t":"Reise","rv":"15:00","rb":"00:00","ra":"Sthil","re":9,"rbs":9,"sp":14},"2026-04-22":{"t":"Frei"},"2026-04-23":{"t":"Reise","rv":"07:00","rb":"22:00","ra":"sthil waiblingen","re":15,"rbs":12,"sp":14},"2026-04-24":{"t":"Reise","rv":"07:00","rb":"17:00","ra":"sthil waiblingen","re":10,"rbs":9,"sp":14},"2026-04-25":{"t":"Reise","rv":"03:00","rb":"20:00","ra":"Chur CH","re":17,"rbs":14,"sp":41},"2026-04-26":{"t":"Reise","rv":"08:00","rb":"22:00","ra":"Chur CH","re":14,"rbs":12,"sp":35.4,"so":84.6},"2026-04-27":{"t":"Frei"},"2026-04-28":{"t":"Frei"},"2026-04-29":{"t":"Frei"},"2026-04-30":{"t":"Frei"},
+        "2026-05-01":{"t":"Reise","rv":"05:00","rb":"21:00","ra":"Reinfall CH","re":16,"rbs":13,"sp":14,"ft":"Feiertag"},"2026-05-02":{"t":"Reise","rv":"01:00","rb":"21:00","ra":"Amsterdam NL","re":21,"rbs":16,"sp":39},"2026-05-03":{"t":"Reise","rv":"08:45","rb":"01:30","ra":"Amsterdam NL","re":18,"rbs":15,"sp":21.4,"so":105.75},"2026-05-04":{"t":"Linie","lv":"11:30","lb":"18:30","la":"69","ls":7},"2026-05-05":{"t":"Frei"},"2026-05-06":{"t":"Linie","lv":"11:30","lb":"18:30","la":"69","ls":7},"2026-05-07":{"t":"Reise","rv":"05:45","rb":"20:30","ra":"Frankfurt","re":14.5,"rbs":12,"sp":14},"2026-05-08":{"t":"Frei"},"2026-05-09":{"t":"Reise","rv":"01:00","rb":"21:00","ra":"Amsterdam NL","re":21,"rbs":16,"sp":39},"2026-05-10":{"t":"Reise","rv":"08:30","rb":"01:30","ra":"Amsterdam NL","re":18,"rbs":15,"sp":21.4,"so":105.75},"2026-05-11":{"t":"Linie","lv":"11:30","lb":"18:30","la":"69","ls":7},"2026-05-12":{"t":"Reise","rv":"06:45","rb":"21:00","ra":"Ulm","re":14,"rbs":12,"sp":14},"2026-05-13":{"t":"Frei"},"2026-05-14":{"t":"Feiertag","ls":9},"2026-05-15":{"t":"Frei"},"2026-05-16":{"t":"Reise","rv":"03:00","rb":"20:00","ra":"Luzern CH","re":17,"rbs":14,"sp":41},"2026-05-17":{"t":"Reise","rv":"08:00","rb":"23:00","ra":"Luzern CH","re":15,"rbs":12,"sp":35.4,"so":84.6},"2026-05-18":{"t":"Frei"},"2026-05-19":{"t":"Frei"},"2026-05-20":{"t":"Linie","lv":"11:30","lb":"18:30","la":"69","ls":7},"2026-05-21":{"t":"Reise","rv":"11:15","rb":"20:15","ra":"Blaubeuren","re":9,"rbs":9,"sp":14},"2026-05-22":{"t":"Frei"},"2026-05-23":{"t":"Reise","rv":"05:30","rb":"20:30","ra":"Colmar F","re":15,"rbs":13,"sp":14},"2026-05-24":{"t":"Reise","rv":"05:30","rb":"20:30","ra":"Colmar F","re":15,"rbs":13,"sp":14,"so":91.65},"2026-05-25":{"t":"Reise","rv":"04:30","rb":"17:30","ra":"Gardasee I","re":14,"rbs":12,"sp":27},"2026-05-26":{"t":"Reise","rv":"08:30","rb":"18:30","ra":"Gardasee I","re":10,"rbs":9,"sp":34.4},"2026-05-27":{"t":"Reise","rv":"08:30","rb":"18:30","ra":"Gardasee I","re":10,"rbs":9,"sp":34.4},"2026-05-28":{"t":"Reise","rv":"08:00","rb":"21:00","ra":"Gardasee I","re":13,"rbs":11,"sp":21.4},"2026-05-29":{"t":"Frei"},"2026-05-30":{"t":"Reise","rv":"05:00","rb":"23:00","ra":"Reinfall CH","re":18,"rbs":15,"sp":14,"ft":"Feiertag !"},"2026-05-31":{"t":"Frei"},
+        "2026-06-01":{"t":"Frei"},"2026-06-02":{"t":"Frei"},"2026-06-03":{"t":"Frei"},"2026-06-04":{"t":"Reise","rv":"04:30","rb":"22:30","ra":"Reinfall CH","re":18,"rbs":15,"sp":14,"ft":"Feiertag"},"2026-06-05":{"t":"Frei"},"2026-06-06":{"t":"Reise","rv":"23:00","rb":"20:00","ra":"Paris F","re":20,"rbs":16,"sp":36},"2026-06-07":{"t":"Reise","rv":"08:00","rb":"23:00","ra":"Paris F","re":15,"rbs":13,"sp":30.4,"so":91.65},"2026-06-08":{"t":"Frei"},"2026-06-09":{"t":"Frei"},"2026-06-10":{"t":"Linie","lv":"21:00","lb":"01:00","la":"Frei /SEV","ls":4},"2026-06-11":{"t":"Linie","lv":"11:30","lb":"01:00","la":"69/SEV","ls":11,"sp":14},"2026-06-12":{"t":"Frei"},"2026-06-13":{"t":"Reise","rv":"04:00","rb":"16:00","ra":"Magdeburg","re":12,"rbs":11,"sp":14},"2026-06-14":{"t":"Reise","rv":"08:00","rb":"18:00","ra":"Prerow","re":10,"rbs":9,"sp":22.4,"so":63.45},"2026-06-15":{"t":"Reise","rv":"08:00","rb":"18:00","ra":"Prerow","re":10,"rbs":9,"sp":22.4},"2026-06-16":{"t":"Reise","rv":"08:00","rb":"18:00","ra":"Prerow","re":10,"rbs":9,"sp":22.4},"2026-06-17":{"t":"Reise","rv":"08:00","rb":"18:00","ra":"Prerow","re":10,"rbs":9,"sp":22.4},"2026-06-18":{"t":"Reise","rv":"08:30","rb":"21:30","ra":"Prerow","re":13,"rbs":12,"sp":14},"2026-06-19":{"t":"Frei"},"2026-06-20":{"t":"Reise","rv":"05:30","rb":"00:30","ra":"Straßburg F","re":20,"rbs":16,"sp":14},"2026-06-21":{"t":"Frei"},"2026-06-23":{"t":"Linie","lv":"05:30","lb":"18:00","la":"69","ls":10,"sp":14},"2026-06-24":{"t":"Reise","rv":"07:00","rb":"15:30","ra":"Gingena.d.Brenz","re":8.5,"rbs":8.5,"sp":14},"2026-06-25":{"t":"Frei"},"2026-06-26":{"t":"Reise","rv":"07:00","rb":"19:00","ra":"Dachau","re":12,"rbs":10,"sp":14},"2026-06-27":{"t":"Reise","rv":"03:00","rb":"20:00","ra":"Prag cz","re":17,"rbs":15,"sp":21},"2026-06-28":{"t":"Reise","rv":"08:45","rb":"23:45","ra":"Prag cz","re":15,"rbs":13,"sp":15.4,"so":91.65},"2026-06-29":{"t":"Frei"},"2026-06-30":{"t":"Frei"},
+        "2026-07-01":{"t":"Reise","rv":"05:15","rb":"20:15","ra":"Frankfurt","re":15,"rbs":13,"sp":14},"2026-07-02":{"t":"Reise","rv":"06:00","rb":"19:00","ra":"Ellwangen","re":13,"rbs":11,"sp":14},"2026-07-03":{"t":"Linie","lv":"11:30","lb":"18:30","la":"69","ls":7},"2026-07-04":{"t":"Reise","rv":"07:00","rb":"21:00","ra":"Heidelberg","re":14,"rbs":12,"sp":14},"2026-07-05":{"t":"Reise","rv":"07:00","rb":"23:00","ra":"Heidelberg","re":16,"rbs":13,"sp":14,"so":91.65},"2026-07-06":{"t":"Linie","lv":"11:30","lb":"18:30","la":"69","ls":7},"2026-07-07":{"t":"Frei"},"2026-07-08":{"t":"Reise","rv":"08:30","rb":"17:30","ra":"Heilbronn","re":9,"rbs":9,"sp":14},"2026-07-09":{"t":"Reise","rv":"05:00","rb":"18:00","ra":"Straßburg F","re":13,"rbs":11,"sp":14},"2026-07-10":{"t":"Reise","rv":"07:00","rb":"19:00","ra":"Pfalz","re":12,"rbs":10,"sp":22.4},"2026-07-11":{"t":"Reise","rv":"08:00","rb":"18:00","ra":"Pfalz","re":10,"rbs":9,"sp":22.4},"2026-07-12":{"t":"Reise","rv":"08:00","rb":"19:30","ra":"Pfalz","re":11.5,"rbs":10,"sp":14,"so":70.5},"2026-07-13":{"t":"Frei"},"2026-07-14":{"t":"Linie","lv":"11:30","lb":"18:30","la":"69","ls":7},"2026-07-15":{"t":"Frei"},"2026-07-16":{"t":"Linie","lv":"11:30","lb":"18:30","la":"69","ls":7},"2026-07-17":{"t":"Reise","rv":"12:00","rb":"19:00","ra":"Waiblingen","re":7,"rbs":7},"2026-07-18":{"t":"Reise","rv":"15:00","rb":"03:00","ra":"Andrea Berg","re":12,"rbs":7,"sp":14},"2026-07-19":{"t":"Reise","ra":"Andrea Berg","rbs":3,"so":21.15},"2026-07-20":{"t":"Reise","rv":"05:00","rb":"17:00","ra":"Den Haag NL","re":12,"rbs":11,"sp":27},"2026-07-21":{"t":"Reise","rv":"08:00","rb":"18:00","ra":"Den Haag NL","re":10,"rbs":9,"sp":34},"2026-07-22":{"t":"Reise","rv":"08:30","rb":"20:30","ra":"Den Haag NL","re":12,"rbs":11,"sp":34},"2026-07-23":{"t":"Reise","rv":"08:00","rb":"18:00","ra":"Den Haag NL","re":10,"rbs":9,"sp":34},"2026-07-24":{"t":"Reise","rv":"08:30","rb":"22:30","ra":"Den Haag NL","re":14,"rbs":12,"sp":27},"2026-07-25":{"t":"Frei"},"2026-07-26":{"t":"Frei"},"2026-07-27":{"t":"Frei"},"2026-07-28":{"t":"Frei"},"2026-07-29":{"t":"Frei"},"2026-07-30":{"t":"Frei"},"2026-07-31":{"t":"Frei"},
+        "2026-08-01":{"t":"Frei"},"2026-08-02":{"t":"Frei"},"2026-08-03":{"t":"Urlaub","ls":9},"2026-08-04":{"t":"Urlaub","ls":9},"2026-08-05":{"t":"Urlaub","ls":9},"2026-08-06":{"t":"Urlaub","ls":9},"2026-08-07":{"t":"Urlaub","ls":9},"2026-08-08":{"t":"Frei"},"2026-08-09":{"t":"Frei"},"2026-08-10":{"t":"Urlaub","ls":9},"2026-08-11":{"t":"Urlaub","ls":9},"2026-08-12":{"t":"Urlaub","ls":9},"2026-08-13":{"t":"Urlaub","ls":9},"2026-08-14":{"t":"Urlaub","ls":9},"2026-08-15":{"t":"Frei"},"2026-08-16":{"t":"Frei"},"2026-08-17":{"t":"Urlaub","ls":9},"2026-08-18":{"t":"Urlaub","ls":9},"2026-08-19":{"t":"Urlaub","ls":9},"2026-08-20":{"t":"Urlaub","ls":9},"2026-08-21":{"t":"Urlaub","ls":9},"2026-08-22":{"t":"Frei"},"2026-08-23":{"t":"Frei"},"2026-08-24":{"t":"Urlaub","ls":9},"2026-08-25":{"t":"Urlaub","ls":9},"2026-08-26":{"t":"Urlaub","ls":9},"2026-08-27":{"t":"Urlaub","ls":9},"2026-08-28":{"t":"Urlaub","ls":9},"2026-08-29":{"t":"Frei"},"2026-08-30":{"t":"Frei"},"2026-08-31":{"t":"Urlaub","ls":9},
+        "2026-09-03":{"t":"Urlaub","ls":9},"2026-09-08":{"t":"Reise","rv":"12:00","rb":"19:00","ra":"Buoch","re":7,"rbs":7},"2026-09-09":{"t":"Frei"},"2026-09-10":{"t":"Frei"},"2026-09-11":{"t":"Linie","lv":"11:00","lb":"20:45","ls":9,"sp":14},"2026-09-12":{"t":"Reise","rv":"10:00","rb":"21:30","ra":"Roter Berg S","re":11.5,"rbs":10,"sp":14},"2026-09-13":{"t":"Frei"},"2026-09-14":{"t":"Reise","rv":"13:00","rb":"21:30","ra":"Wil CH stihl","re":8.5,"rbs":8,"sp":35.4},"2026-09-15":{"t":"Reise","rv":"08:00","rb":"19:00","ra":"wil CH stihl","re":11,"rbs":10,"sp":35.4},"2026-09-16":{"t":"Reise","rv":"08:00","rb":"18:00","ra":"Kufstein A stihl","re":10,"rbs":9,"sp":21.4},"2026-09-17":{"t":"Reise","rv":"07:30","rb":"21:30","ra":"Waiblingen sthil","re":15,"rbs":13,"sp":22.4},"2026-09-18":{"t":"Reise","rv":"08:30","rb":"22:30","ra":"Waiblingen sthil","re":14,"rbs":12,"sp":22.4},"2026-09-19":{"t":"Reise","rv":"09:30","rb":"14:30","ra":"Stuttgart sthil","re":9,"rbs":9,"sp":22.4},"2026-09-20":{"t":"Reise","rv":"00:00","rb":"08:30","ra":"Frankfurt sthil","re":8.5,"rbs":8,"sp":14,"so":56.4},"2026-09-21":{"t":"Reise","rv":"04:30","rb":"19:00","ra":"sanremo I","re":14.5,"rbs":12,"sp":21.4},"2026-09-22":{"t":"Reise","rv":"08:00","rb":"18:00","ra":"sanremo I","re":10,"rbs":9,"sp":34},"2026-09-23":{"t":"Reise","rv":"08:00","rb":"20:30","ra":"sanremo I","re":12.5,"rbs":10,"sp":34},"2026-09-24":{"t":"Reise","rv":"08:00","rb":"20:00","ra":"sanremo I","re":10,"rbs":9,"sp":34},"2026-09-25":{"t":"Reise","rv":"00:00","rb":"11:00","ra":"sanremo I","re":11,"rbs":10,"sp":21.4},"2026-09-26":{"t":"Reise","rv":"04:00","rb":"23:00","ra":"Chur CH","re":19,"rbs":16,"sp":35.4},"2026-09-27":{"t":"Frei"},"2026-09-28":{"t":"Frei"},"2026-09-29":{"t":"Reise","rv":"08:00","rb":"21:00","ra":"langeneslingen","re":13,"rbs":11,"sp":14},"2026-09-30":{"t":"Linie","lv":"11:30","lb":"18:30","ls":7},
+        "2026-10-02":{"t":"Reise","rv":"02:00","rb":"21:00","ra":"venedig I","re":18,"rbs":16,"sp":21.4},"2026-10-03":{"t":"Reise","rv":"08:30","rb":"20:30","ra":"venedig I","re":12,"rbs":10,"sp":34},"2026-10-04":{"t":"Reise","rv":"08:30","rb":"01:00","ra":"venedig I","re":16.5,"rbs":13,"sp":21.4,"so":91.65},"2026-10-05":{"t":"Reise","rv":"14:15","rb":"23:15","ra":"Stihl","re":9,"rbs":9,"sp":22.4},"2026-10-06":{"t":"Reise","rv":"08:45","rb":"23:45","ra":"Stihl","re":15,"rbs":13,"sp":22.4},"2026-10-07":{"t":"Reise","rv":"09:00","rb":"01:00","ra":"Stihl  +Aspach","re":16,"rbs":14,"sp":14},"2026-10-08":{"t":"Frei"},"2026-10-09":{"t":"Reise","rv":"01:00","rb":"21:00","ra":"venedig I","re":18,"rbs":16,"sp":21.4},"2026-10-10":{"t":"Reise","rv":"08:30","rb":"20:30","ra":"venedig I","re":12,"rbs":10,"sp":34},"2026-10-11":{"t":"Reise","rv":"08:30","rb":"23:30","ra":"venedig I","re":15,"rbs":13,"sp":21.4,"so":91.65},"2026-10-12":{"t":"Frei"},"2026-10-13":{"t":"Frei"},"2026-10-14":{"t":"Frei"},"2026-10-15":{"t":"Reise","rv":"05:45","rb":"21:00","ra":"Karlsruhe","re":15,"rbs":13,"sp":14},"2026-10-16":{"t":"Frei"},"2026-10-17":{"t":"Reise","rv":"05:45","rb":"19:45","ra":"Mainz","re":14,"rbs":12,"sp":22.4},"2026-10-18":{"t":"Reise","rv":"09:30","rb":"21:30","ra":"Mainz","re":12,"rbs":10,"sp":22.4,"so":70.5},"2026-10-19":{"t":"Frei"},"2026-10-20":{"t":"Frei"},"2026-10-21":{"t":"Linie","lv":"05:30","lb":"18:30","la":"69+schwim","ls":11,"sp":14},"2026-10-22":{"t":"Reise","rv":"12:00","rb":"22:00","ra":"Fellbach","re":10,"rbs":9,"sp":14},"2026-10-23":{"t":"Frei"},"2026-10-24":{"t":"Frei"},"2026-10-25":{"t":"Reise","rv":"04:00","rb":"22:45","ra":"Zürich Ch","re":18.5,"rbs":15,"sp":22.4,"so":105.75},"2026-10-26":{"t":"Frei"},"2026-10-27":{"t":"Frei"},"2026-10-28":{"t":"Frei"},"2026-10-29":{"t":"Linie","lv":"06:00","lb":"21:00","la":"6521 F","ls":13,"sp":14},"2026-10-30":{"t":"Frei"},"2026-10-31":{"t":"Reise","rv":"04:00","rb":"23:00","ra":"Zürich Ch","re":19,"rbs":16,"sp":22.4},
+        "2026-11-02":{"t":"Frei"},"2026-11-03":{"t":"Frei"},"2026-11-04":{"t":"Linie","lv":"21:00","lb":"04:15","la":"SEV","ls":7},"2026-11-05":{"t":"Linie","lv":"21:00","lb":"05:00","la":"SEV","ls":8,"sp":14},"2026-11-06":{"t":"Frei"},"2026-11-07":{"t":"Reise","rv":"01:00","rb":"21:00","ra":"Berlin","re":19,"rbs":16,"sp":22.4},"2026-11-08":{"t":"Reise","rv":"08:30","rb":"00:05","ra":"Berlin","re":16.5,"rbs":14,"sp":22.4,"so":98.7},"2026-11-11":{"t":"Linie","lv":"05:30","lb":"18:30","la":"69+schwimmen","ls":11,"sp":14},"2026-11-14":{"t":"Frei"},"2026-11-15":{"t":"Frei"},"2026-11-16":{"t":"Urlaub","ls":9},"2026-11-17":{"t":"Urlaub","ls":9},"2026-11-18":{"t":"Urlaub","ls":9},"2026-11-19":{"t":"Urlaub","ls":9},"2026-11-20":{"t":"Urlaub","ls":9},"2026-11-21":{"t":"Frei"},"2026-11-22":{"t":"Frei"},"2026-11-28":{"t":"Reise","rv":"00:30","rb":"19:30","ra":"Luzern CH","re":19,"rbs":16,"sp":41},"2026-11-29":{"t":"Reise","rv":"08:00","rb":"22:00","ra":"Luzern CH","re":14,"rbs":12,"sp":35.4,"so":84.6},"2026-11-30":{"t":"Linie","lv":"11:30","lb":"18:30","la":"69","ls":7},
+        "2026-12-01":{"t":"Linie","lv":"11:30","lb":"18:30","la":"69","ls":7},"2026-12-02":{"t":"Frei"},"2026-12-03":{"t":"Frei"},"2026-12-04":{"t":"Frei"},"2026-12-05":{"t":"Reise","rv":"05:30","rb":"20:30","ra":"Straßburg F","re":15,"rbs":13,"sp":36},"2026-12-06":{"t":"Frei"},"2026-12-07":{"t":"Frei"},"2026-12-08":{"t":"Reise","rv":"06:00","rb":"21:00","ra":"Wien A","re":15,"rbs":12,"sp":27},"2026-12-09":{"t":"Reise","rv":"09:00","rb":"21:00","ra":"Wien A","re":12,"rbs":10,"sp":34},"2026-12-10":{"t":"Reise","rv":"08:00","rb":"21:00","ra":"Wien A","re":13,"rbs":11,"sp":34},"2026-12-11":{"t":"Reise","rv":"08:30","rb":"21:30","ra":"Wien A","re":13,"rbs":11,"sp":34},"2026-12-12":{"t":"Reise","rv":"09:00","rb":"23:00","ra":"Wien A","re":14,"rbs":12,"sp":27},"2026-12-13":{"t":"Frei"},"2026-12-14":{"t":"Reise","rv":"12:00","rb":"20:00","ra":"Badenbaden","re":8,"rbs":8,"sp":14},"2026-12-21":{"t":"Linie","lv":"05:30","lb":"18:30","la":"69","ls":11,"sp":14},"2026-12-22":{"t":"Frei"},"2026-12-23":{"t":"Linie","lv":"10:45","lb":"21:00","la":"6521F","ls":9,"sp":14},"2026-12-24":{"t":"Linie","lv":"14:15","lb":"21:00","la":"6610","ls":7},"2026-12-25":{"t":"Feiertag","ls":9}
+      };
+
+      const LINE_TEMPLATES = {
+        '69':         { la: '69',           lv: '11:30', lb: '18:30', ls: 7,  sp: 0 },
+        '69_lang':    { la: '69',           lv: '05:30', lb: '18:00', ls: 10, sp: 14 },
+        '69_schwimm': { la: '69+schwimmen', lv: '05:30', lb: '18:30', ls: 11, sp: 14 },
+        '6521':       { la: '6521',         lv: '10:45', lb: '20:45', ls: 9,  sp: 14 },
+        '6521_F':     { la: '6521 F',       lv: '06:00', lb: '20:45', ls: 12, sp: 14 },
+        '6610':       { la: '6610',         lv: '14:15', lb: '21:00', ls: 7,  sp: 0 },
+        'SEV':        { la: 'SEV',          lv: '21:00', lb: '05:00', ls: 8,  sp: 14 },
+        '69_SEV':     { la: '69/SEV',       lv: '11:30', lb: '01:00', ls: 11, sp: 14 },
+        '316/311':    { la: '316/311',      lv: '05:15', lb: '18:15', ls: 11, sp: 14 },
+        '311/316':    { la: '311/316',      lv: '06:00', lb: '21:00', ls: 13, sp: 14 },
+        '305/314':    { la: '305/314',      lv: '04:30', lb: '20:00', ls: 13, sp: 14 },
+        '342':        { la: '342',          lv: '06:00', lb: '18:00', ls: 11, sp: 14 },
+        '318':        { la: '318',          lv: '05:00', lb: '14:30', ls: 9,  sp: 14 },
+        '361/364':    { la: '361/364',      lv: '08:00', lb: '21:00', ls: 12, sp: 14 },
+        '68':         { la: '68',           lv: '15:00', lb: '22:00', ls: 7,  sp: 0 }
+      };
+
+      // Google Apps Script Vorlage für Drive-Sync & automatischen Jahreswechsel
+      const GAS_SCRIPT_TEMPLATE = `// BusZeit – Google Apps Script (in Google Tabelle unter Erweiterungen -> Apps Script einfügen)
+const MONTHS = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const HEADERS = ['Tag','WT','Feiertag','KW','L-Von','Linie','L-Bis','L-Std','R-Von','R-Bis','Reise/Ziel','Einsatz','Bezahlt','Spesen','So 30%','FT 100%','Nacht 25%'];
+
+function doGet(e) {
+  const action = (e.parameter.action || 'loadYear');
+  if (action === 'loadYear') {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const year = Number(e.parameter.year) || new Date().getFullYear();
+    const entries = {};
+    MONTHS.forEach((mName, idx) => {
+      const sh = ss.getSheetByName(mName);
+      if (!sh) return;
+      const rows = sh.getDataRange().getValues();
+      for (let i = 1; i < rows.length; i++) {
+        const day = Number(rows[i][0]);
+        if (!day || day < 1 || day > 31) continue;
+        const iso = year + '-' + String(idx+1).padStart(2,'0') + '-' + String(day).padStart(2,'0');
+        const ls = Number(rows[i][7]) || 0;
+        const rbs = Number(rows[i][12]) || 0;
+        const ra = String(rows[i][10] || '').trim();
+        const la = String(rows[i][5] || '').trim();
+        if (!ls && !rbs && !ra && !la) continue;
+        let t = 'Reise';
+        if (ra === 'Frei') t = 'Frei';
+        else if (ra === 'Urlaub' || la === 'Urlaub') t = 'Urlaub';
+        else if (ra === 'Feiertag' || la === 'Feiertag') t = 'Feiertag';
+        else if (ra === 'Krank') t = 'Krank';
+        else if (ls > 0 && rbs > 0) t = 'Kombi';
+        else if (ls > 0) t = 'Linie';
+        entries[iso] = {
+          t, lv: String(rows[i][4]||''), la, lb: String(rows[i][6]||''), ls: ls || undefined,
+          rv: String(rows[i][8]||''), rb: String(rows[i][9]||''), ra: (t==='Frei'||t==='Urlaub'||t==='Feiertag'||t==='Krank') ? '' : ra,
+          re: Number(rows[i][11]) || undefined, rbs: rbs || undefined,
+          sp: Number(rows[i][13]) || undefined, so: Number(rows[i][14]) || undefined,
+          ft: String(rows[i][15]||'') || undefined, na: String(rows[i][16]||'') || undefined
+        };
+      }
+    });
+    return ContentService.createTextOutput(JSON.stringify({ ok: true, year, entries })).setMimeType(ContentService.MimeType.JSON);
+  }
+  return ContentService.createTextOutput(JSON.stringify({ ok: false })).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  const data = JSON.parse(e.postData.contents);
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+
+  if (data.action === 'saveDay' && data.date && data.entry) {
+    const parts = data.date.split('-').map(Number);
+    const sh = ss.getSheetByName(MONTHS[parts[1] - 1]);
+    if (sh) {
+      const rowIdx = parts[2] + 1;
+      const en = data.entry;
+      sh.getRange(rowIdx, 5, 1, 13).setValues([[
+        en.lv||'', en.la||'', en.lb||'', en.ls||'',
+        en.rv||'', en.rb||'', en.ra||(en.t==='Frei'||en.t==='Urlaub'||en.t==='Feiertag'||en.t==='Krank'?en.t:''),
+        en.re||'', en.rbs||'', en.sp||'', en.so||'', en.ft||'', en.na||''
+      ]]);
+    }
+    return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  if (data.action === 'newYear') {
+    const newName = 'Arbeitsnachweis_' + (data.driverName || 'Fahrer') + '_' + data.year;
+    const newSs = SpreadsheetApp.create(newName);
+    const parentFolders = DriveApp.getFileById(ss.getId()).getParents();
+    if (parentFolders.hasNext()) {
+      DriveApp.getFileById(newSs.getId()).moveTo(parentFolders.next());
+    }
+    MONTHS.forEach((mName, idx) => {
+      const sh = idx === 0 ? newSs.getSheets()[0].setName(mName) : newSs.insertSheet(mName);
+      sh.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]).setFontWeight('bold');
+      const days = new Date(data.year, idx + 1, 0).getDate();
+      for (let d = 1; d <= days; d++) {
+        sh.getRange(d + 1, 1).setValue(d);
+      }
+      if (idx === 0) {
+        sh.getRange(34, 1, 1, 2).setValues([['Vortrag Vorjahr', Number(data.carryOver) || 0]]);
+      }
+    });
+    return ContentService.createTextOutput(JSON.stringify({ ok: true, url: newSs.getUrl() })).setMimeType(ContentService.MimeType.JSON);
+  }
+  return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+}`;
+
+      // =======================================================
+      // DATENMODELL & STORAGE
+      // =======================================================
+      function createDefaultData() {
+        return {
+          activeYear: 2026,
+          settings: {
+            driverName: 'Hüseyin',
+            employerEmail: '',
+            targetHours: 190,
+            hourlyRate: 23.50,
+            sundayPercent: 30,
+            defaultVacationHours: 9,
+            gasUrl: '',
+            sheetUrl: ''
+          },
+          years: {
+            '2026': {
+              year: 2026,
+              carryOver: 66,
+              createdAt: '2026-01-01',
+              entries: JSON.parse(JSON.stringify(SEED_2026))
+            }
+          }
+        };
+      }
+
+      function loadData() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) {
+            const def = createDefaultData();
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(def));
+            return def;
+          }
+          const parsed = JSON.parse(raw);
+          if (!parsed || !parsed.years || !parsed.activeYear) return createDefaultData();
+          return parsed;
+        } catch {
+          return createDefaultData();
+        }
+      }
+
+      let db = loadData();
+      function saveDB() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+      }
+
+      function getActiveYearObj() {
+        const yKey = String(db.activeYear);
+        if (!db.years[yKey]) {
+          db.years[yKey] = { year: db.activeYear, carryOver: 0, createdAt: formatDateISO(new Date()), entries: {} };
+        }
+        return db.years[yKey];
+      }
+
+      // Aktueller UI-Zustand
+      const today = new Date();
+      let ui = {
+        tab: 'dashboard',
+        viewMonth: (today.getFullYear() === db.activeYear) ? today.getMonth() : 0, // 0..11
+        selectedDate: (today.getFullYear() === db.activeYear) ? formatDateISO(today) : `${db.activeYear}-01-01`
+      };
+
+      // =======================================================
+      // DATUMS-, KW- & FEIERTAGS-HELFER (BW)
+      // =======================================================
+      function pad2(n) { return String(n).padStart(2, '0'); }
+      function formatDateISO(d) { return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; }
+      function parseDateISO(str) {
+        const [y, m, d] = str.split('-').map(Number);
+        return new Date(y, m - 1, d);
+      }
+      function addDays(date, days) { return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days); }
+
+      function fmtNum(val, dec = 1) {
+        return Number(val || 0).toFixed(dec).replace('.', ',');
+      }
+      function fmtSigned(val, dec = 1) {
+        const n = Number(val || 0);
+        return `${n > 0 ? '+' : ''}${n.toFixed(dec).replace('.', ',')}`;
+      }
+      function fmtEuro(val) {
+        return `${Number(val || 0).toFixed(2).replace('.', ',')} €`;
+      }
+
+      function getISOWeek(date) {
+        const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+        const dayNum = d.getUTCDay() || 7;
+        d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+        const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+        return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+      }
+
+      function getEasterSunday(year) {
+        const a = year % 19;
+        const b = Math.floor(year / 100);
+        const c = year % 100;
+        const d = Math.floor(b / 4);
+        const e = b % 4;
+        const f = Math.floor((b + 8) / 25);
+        const g = Math.floor((b - f + 1) / 3);
+        const h = (19 * a + b - d - g + 15) % 30;
+        const i = Math.floor(c / 4);
+        const k = c % 4;
+        const l = (32 + 2 * e + 2 * i - h - k) % 7;
+        const m = Math.floor((a + 11 * h + 22 * l) / 451);
+        const month = Math.floor((h + l - 7 * m + 114) / 31);
+        const day = ((h + l - 7 * m + 114) % 31) + 1;
+        return new Date(year, month - 1, day);
+      }
+
+      function getBWHolidays(year) {
+        const e = getEasterSunday(year);
+        const map = {};
+        const set = (dt, name) => { map[formatDateISO(dt)] = name; };
+        set(new Date(year, 0, 1), 'Neujahr');
+        set(new Date(year, 0, 6), 'Hl. Drei Könige');
+        set(addDays(e, -2), 'Karfreitag');
+        set(addDays(e, 1), 'Ostermontag');
+        set(new Date(year, 4, 1), 'Tag der Arbeit');
+        set(addDays(e, 39), 'Christi Himmelfahrt');
+        set(addDays(e, 50), 'Pfingstmontag');
+        set(addDays(e, 60), 'Fronleichnam');
+        set(new Date(year, 9, 3), 'Tag der Dt. Einheit');
+        set(new Date(year, 10, 1), 'Allerheiligen');
+        set(new Date(year, 11, 25), '1. Weihnachtstag');
+        set(new Date(year, 11, 26), '2. Weihnachtstag');
+        return map;
+      }
+
+      function calcDurationHours(von, bis) {
+        if (!von || !bis) return 0;
+        const [h1, m1] = von.split(':').map(Number);
+        const [h2, m2] = bis.split(':').map(Number);
+        if (isNaN(h1) || isNaN(h2)) return 0;
+        let mins = (h2 * 60 + m2) - (h1 * 60 + m1);
+        if (mins <= 0) mins += 24 * 60;
+        return Math.round((mins / 60) * 2) / 2;
+      }
+
+      // =======================================================
+      // EXAKTE BERECHNUNGSLOGIK (100% KONFORM MIT 2026-TABELLE)
+      // =======================================================
+      function getEntryHours(e) {
+        if (!e) return 0;
+        return (Number(e.ls) || 0) + (Number(e.rbs) || 0);
+      }
+
+      function calcMonthSummary(yearObj, monthIdx) {
+        const y = yearObj.year;
+        const daysInMonth = new Date(y, monthIdx + 1, 0).getDate();
+        let sumLinie = 0, sumReiseEinsatz = 0, sumReiseBezahlt = 0, sumSpesen = 0, sumSonntag = 0, count = 0;
+
+        for (let d = 1; d <= daysInMonth; d++) {
+          const iso = `${y}-${pad2(monthIdx + 1)}-${pad2(d)}`;
+          const e = yearObj.entries[iso];
+          if (e) {
+            count++;
+            sumLinie += Number(e.ls) || 0;
+            sumReiseEinsatz += Number(e.re) || 0;
+            sumReiseBezahlt += Number(e.rbs) || 0;
+            sumSpesen += Number(e.sp) || 0;
+            sumSonntag += Number(e.so) || 0;
+          }
+        }
+        const total = sumLinie + sumReiseBezahlt;
+        const target = Number(db.settings.targetHours) || 190;
+        const offen = total - target;
+        return { daysInMonth, count, sumLinie, sumReiseEinsatz, sumReiseBezahlt, sumSpesen, sumSonntag, total, target, offen };
+      }
+
+      // Kumulatives Stundenkonto bis einschließlich monthIdx (0..11)
+      function calcCumulativeStdGesamt(yearObj, upToMonthIdx) {
+        let acc = Number(yearObj.carryOver) || 0;
+        for (let m = 0; m <= upToMonthIdx; m++) {
+          acc += calcMonthSummary(yearObj, m).offen;
+        }
+        return acc;
+      }
+
+      // =======================================================
+      // TOAST & CONFIRM MODAL
+      // =======================================================
+      let toastTimer = null;
+      function showToast(msg, isWarn = false) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.className = `fixed top-24 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl shadow-xl font-bold text-sm text-white text-center max-w-[90vw] ${isWarn ? 'bg-warnOrange' : 'bg-saveGreen'}`;
+        el.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+      }
+
+      function showConfirm(title, msg, onOk) {
+        const m = document.getElementById('confirm-modal');
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-msg').textContent = msg;
+        m.classList.remove('hidden');
+        const okBtn = document.getElementById('confirm-ok');
+        const cancelBtn = document.getElementById('confirm-cancel');
+        const close = () => { m.classList.add('hidden'); okBtn.onclick = null; cancelBtn.onclick = null; };
+        cancelBtn.onclick = close;
+        okBtn.onclick = () => { close(); onOk(); };
+      }
+
+      // =======================================================
+      // HEADER & NAVIGATION
+      // =======================================================
+      function updateHeader() {
+        document.getElementById('btn-header-year').textContent = String(db.activeYear);
+        document.getElementById('header-driver-name').textContent = db.settings.driverName || 'Fahrer';
+        document.getElementById('header-month-label').textContent = `${MONTHS[ui.viewMonth]} ${db.activeYear}`;
+
+        const hasGas = db.settings.gasUrl && db.settings.gasUrl.trim().startsWith('http');
+        document.getElementById('sync-dot').className = `w-2.5 h-2.5 rounded-full ${hasGas ? 'bg-sky-400' : 'bg-emerald-400'}`;
+        document.getElementById('sync-label').textContent = hasGas ? 'Drive' : 'Lokal';
+      }
+
+      function switchTab(tab) {
+        ui.tab = tab;
+        ['dashboard', 'entry', 'pdf'].forEach(t => {
+          document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+        });
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+          const active = btn.dataset.tab === tab;
+          btn.classList.toggle('text-navy', active);
+          btn.classList.toggle('font-extrabold', active);
+          btn.classList.toggle('border-navy', active);
+          btn.classList.toggle('text-slate-500', !active);
+          btn.classList.toggle('font-bold', !active);
+          btn.classList.toggle('border-transparent', !active);
+        });
+        updateHeader();
+        if (tab === 'dashboard') renderDashboard();
+        if (tab === 'entry') loadEntryForm(ui.selectedDate);
+        if (tab === 'pdf') renderPdfPreview();
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }
+
+      // =======================================================
+      // RUBRIK 1: DASHBOARD RENDERN
+      // =======================================================
+      function getTypeStyle(t) {
+        switch (t) {
+          case 'Reise':    return { short: 'Reise',  badge: 'bg-orange-100 text-warnOrange border-orange-200', dot: 'bg-warnOrange' };
+          case 'Linie':    return { short: 'Linie',  badge: 'bg-blue-100 text-actionBlue border-blue-200',     dot: 'bg-actionBlue' };
+          case 'Kombi':    return { short: 'Kombi',  badge: 'bg-indigo-100 text-indigo-800 border-indigo-200', dot: 'bg-indigo-600' };
+          case 'Urlaub':   return { short: 'Urlaub', badge: 'bg-purple-100 text-vacViolet border-purple-200',  dot: 'bg-vacViolet' };
+          case 'Feiertag': return { short: 'FT',     badge: 'bg-red-100 text-errRed border-red-200',           dot: 'bg-errRed' };
+          case 'Krank':    return { short: 'Krank',  badge: 'bg-rose-100 text-rose-800 border-rose-200',       dot: 'bg-rose-600' };
+          case 'Frei':     return { short: 'Frei',   badge: 'bg-slate-100 text-slate-600 border-slate-200',    dot: 'bg-slate-400' };
+          default:         return { short: '—',      badge: 'bg-slate-50 text-slate-400 border-slate-200',     dot: 'bg-slate-300' };
+        }
+      }
+
+      function renderDashboard() {
+        const yObj = getActiveYearObj();
+        const stats = calcMonthSummary(yObj, ui.viewMonth);
+        const stdGesamt = calcCumulativeStdGesamt(yObj, ui.viewMonth);
+
+        // Aktuelle Woche (wenn aktives Jahr == heute, dann echte Woche, sonst 1. Woche des gewählten Monats)
+        const refDate = (today.getFullYear() === db.activeYear) ? today : new Date(db.activeYear, ui.viewMonth, 1);
+        const dow = refDate.getDay() || 7;
+        const monday = addDays(refDate, -(dow - 1));
+        document.getElementById('dash-week-title').textContent = `Aktuelle Woche (KW ${getISOWeek(refDate)})`;
+
+        const weekGrid = document.getElementById('dash-week-grid');
+        weekGrid.innerHTML = '';
+        let wHours = 0, wSpesen = 0;
+
+        for (let i = 0; i < 7; i++) {
+          const d = addDays(monday, i);
+          const iso = formatDateISO(d);
+          const en = (d.getFullYear() === db.activeYear) ? yObj.entries[iso] : null;
+          const hrs = getEntryHours(en);
+          wHours += hrs;
+          wSpesen += en ? (Number(en.sp) || 0) : 0;
+          const st = getTypeStyle(en?.t);
+          const isToday = iso === formatDateISO(today);
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `flex flex-col items-center justify-center py-2 px-0.5 rounded-xl border ${st.badge} ${isToday ? 'ring-2 ring-navy' : ''}`;
+          btn.innerHTML = `
+            <span class="text-[11px] font-bold">${WD_SHORT[d.getDay()]}</span>
+            <span class="text-[11px] opacity-75">${pad2(d.getDate())}.</span>
+            <span class="text-xs font-extrabold mt-0.5">${hrs > 0 ? fmtNum(hrs, 1) : st.short}</span>
+          `;
+          btn.onclick = () => {
+            if (d.getFullYear() === db.activeYear) {
+              ui.selectedDate = iso;
+              switchTab('entry');
+            }
+          };
+          weekGrid.appendChild(btn);
+        }
+        document.getElementById('dash-week-summary').textContent = `${fmtNum(wHours, 1)} Std. · ${fmtEuro(wSpesen)} Spesen`;
+
+        // 4 Kennzahlen-Karten
+        document.getElementById('kpi-month-hours').textContent = `${fmtNum(stats.total, 1)} / ${stats.target} Std.`;
+        document.getElementById('kpi-progress-bar').style.width = `${Math.min(100, Math.round((stats.total / (stats.target || 1)) * 100))}%`;
+
+        const offenEl = document.getElementById('kpi-month-offen');
+        offenEl.textContent = `${fmtSigned(stats.offen, 1)} Std.`;
+        offenEl.className = `mt-1 text-2xl font-extrabold ${stats.offen >= 0 ? 'text-saveGreen' : 'text-errRed'}`;
+
+        const gesamtEl = document.getElementById('kpi-std-gesamt');
+        gesamtEl.textContent = `${fmtSigned(stdGesamt, 1)} Std.`;
+        gesamtEl.className = `mt-1 text-2xl font-extrabold ${stdGesamt >= 0 ? 'text-saveGreen' : 'text-errRed'}`;
+        document.getElementById('kpi-vortrag-note').textContent = `inkl. Jahres-Vortrag ${fmtSigned(yObj.carryOver, 1)} Std.`;
+
+        document.getElementById('kpi-money-total').textContent = fmtEuro(stats.sumSpesen + stats.sumSonntag);
+        document.getElementById('kpi-money-detail').textContent = `Spesen: ${fmtEuro(stats.sumSpesen)} · So: ${fmtEuro(stats.sumSonntag)}`;
+
+        // Tagesliste des Monats
+        document.getElementById('dash-list-title').textContent = `${MONTHS[ui.viewMonth]} ${db.activeYear}`;
+        document.getElementById('dash-list-count').textContent = `${stats.count} / ${stats.daysInMonth} Tage`;
+
+        const listEl = document.getElementById('dash-month-list');
+        listEl.innerHTML = '';
+        const holidays = getBWHolidays(db.activeYear);
+
+        for (let d = 1; d <= stats.daysInMonth; d++) {
+          const iso = `${db.activeYear}-${pad2(ui.viewMonth + 1)}-${pad2(d)}`;
+          const dt = parseDateISO(iso);
+          const en = yObj.entries[iso];
+          const hol = holidays[iso];
+          const hrs = getEntryHours(en);
+          const st = en ? getTypeStyle(en.t) : null;
+
+          let titleText = '— Kein Eintrag —';
+          let timeText = '';
+          if (en) {
+            if (en.t === 'Reise') {
+              titleText = en.ra || 'Reiseverkehr';
+              if (en.rv || en.rb) timeText = `${en.rv || ''}–${en.rb || ''}`;
+            } else if (en.t === 'Linie') {
+              titleText = en.la ? `Linie ${en.la}` : 'Linienverkehr';
+              if (en.lv || en.lb) timeText = `${en.lv || ''}–${en.lb || ''}`;
+            } else if (en.t === 'Kombi') {
+              titleText = `Linie ${en.la || ''} + ${en.ra || 'Reise'}`;
+              timeText = `${en.lv || ''}–${en.lb || ''} / ${en.rv || ''}–${en.rb || ''}`;
+            } else {
+              titleText = en.t;
+            }
+          } else if (hol) {
+            titleText = hol;
+          }
+
+          const row = document.createElement('button');
+          row.type = 'button';
+          row.className = `w-full text-left px-3.5 py-3 flex items-center justify-between gap-2.5 hover:bg-slate-50 active:bg-slate-100 transition ${dt.getDay() === 0 ? 'bg-blue-50/40' : ''}`;
+          row.innerHTML = `
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-11 text-center shrink-0">
+                <div class="text-base font-extrabold text-navy leading-tight">${pad2(d)}.</div>
+                <div class="text-[11px] font-bold ${dt.getDay() === 0 ? 'text-errRed' : 'text-slate-500'}">${WD_SHORT[dt.getDay()]}</div>
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-sm sm:text-base font-bold ${en ? 'text-slate-900' : 'text-slate-400'} truncate">${titleText}</span>
+                  ${hol ? `<span class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-red-100 text-errRed">${hol}</span>` : ''}
+                </div>
+                <div class="flex items-center gap-2 flex-wrap mt-0.5 text-xs">
+                  ${st ? `<span class="px-1.5 py-0.5 rounded font-bold border ${st.badge}">${st.short}</span>` : ''}
+                  ${timeText ? `<span class="text-slate-500 font-medium">${timeText}</span>` : ''}
+                  ${en?.sp ? `<span class="font-bold text-saveGreen">${fmtEuro(en.sp)} Sp.</span>` : ''}
+                  ${en?.so ? `<span class="font-bold text-actionBlue">+${fmtEuro(en.so)} So</span>` : ''}
+                </div>
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-base font-extrabold ${hrs > 0 ? 'text-navy' : 'text-slate-300'}">${hrs > 0 ? fmtNum(hrs, 1) + ' h' : '–'}</div>
+            </div>
+          `;
+          row.onclick = () => {
+            ui.selectedDate = iso;
+            switchTab('entry');
+          };
+          listEl.appendChild(row);
+        }
+      }
+
+      // =======================================================
+      // RUBRIK 2: EINTRAG-FORMULAR
+      // =======================================================
+      function updateEntryVisibility() {
+        const t = document.getElementById('entry-type').value;
+        document.getElementById('sec-linie').classList.toggle('hidden', t !== 'Linie' && t !== 'Kombi');
+        document.getElementById('sec-reise').classList.toggle('hidden', t !== 'Reise' && t !== 'Kombi');
+        const isPauschal = (t === 'Urlaub' || t === 'Feiertag' || t === 'Krank');
+        document.getElementById('sec-pauschal').classList.toggle('hidden', !isPauschal);
+        if (isPauschal) {
+          const icons = { Urlaub: '🏖️ Urlaub', Feiertag: '🎉 Feiertag', Krank: '🤒 Krank' };
+          document.getElementById('pauschal-title').textContent = icons[t];
+        }
+        document.getElementById('sec-extras').classList.toggle('hidden', t !== 'Reise' && t !== 'Linie' && t !== 'Kombi');
+        recalcSundayPreview(false);
+      }
+
+      function recalcSundayPreview(forceUpdateVal = false) {
+        const check = document.getElementById('zuschlag-so-check').checked;
+        document.getElementById('zuschlag-so-wrap').classList.toggle('hidden', !check);
+        const rate = (Number(db.settings.hourlyRate) || 23.5) * ((Number(db.settings.sundayPercent) || 30) / 100);
+        document.getElementById('zuschlag-so-rate').textContent = `${fmtEuro(rate)}/Std.`;
+
+        if (check && forceUpdateVal) {
+          const t = document.getElementById('entry-type').value;
+          let paid = 0;
+          if (t === 'Reise') paid = Number(document.getElementById('reise-bezahlt').value) || 0;
+          else if (t === 'Linie') paid = Number(document.getElementById('linie-std').value) || 0;
+          else if (t === 'Kombi') paid = (Number(document.getElementById('linie-std').value) || 0) + (Number(document.getElementById('reise-bezahlt').value) || 0);
+          document.getElementById('zuschlag-so-val').value = (paid * rate).toFixed(2);
+        }
+      }
+
+      function loadEntryForm(isoDate) {
+        ui.selectedDate = isoDate;
+        document.getElementById('entry-date').value = isoDate;
+        const dt = parseDateISO(isoDate);
+        document.getElementById('entry-date-info').textContent = `${WD_LONG[dt.getDay()]} · KW ${getISOWeek(dt)}`;
+
+        const hol = getBWHolidays(dt.getFullYear())[isoDate];
+        const holBadge = document.getElementById('entry-holiday-badge');
+        if (hol) {
+          holBadge.textContent = `Feiertag BW: ${hol}`;
+          holBadge.classList.remove('hidden');
+        } else {
+          holBadge.classList.add('hidden');
+        }
+
+        const yObj = db.years[String(dt.getFullYear())];
+        const en = yObj ? yObj.entries[isoDate] : null;
+        const isSunday = dt.getDay() === 0;
+
+        document.getElementById('entry-type').value = en ? en.t : (hol ? 'Feiertag' : 'Reise');
+
+        // Linie
+        document.getElementById('linie-preset').value = '';
+        document.getElementById('linie-art').value = en?.la || '';
+        document.getElementById('linie-von').value = en?.lv || '';
+        document.getElementById('linie-bis').value = en?.lb || '';
+        document.getElementById('linie-std').value = (en && (en.t === 'Linie' || en.t === 'Kombi')) ? (en.ls || 0) : 0;
+
+        // Reise
+        document.getElementById('reise-preset').value = '';
+        document.getElementById('reise-art').value = en?.ra || '';
+        document.getElementById('reise-von').value = en?.rv || '';
+        document.getElementById('reise-bis').value = en?.rb || '';
+        document.getElementById('reise-einsatz').value = en?.re || 0;
+        document.getElementById('reise-bezahlt').value = en?.rbs || 0;
+
+        // Pauschal
+        document.getElementById('pauschal-std').value =
+          (en && (en.t === 'Urlaub' || en.t === 'Feiertag' || en.t === 'Krank'))
+            ? (en.ls ?? db.settings.defaultVacationHours)
+            : (db.settings.defaultVacationHours || 9);
+
+        // Spesen
+        const sp = Number(en?.sp) || 0;
+        const spSel = document.getElementById('spesen-preset');
+        const opt = Array.from(spSel.options).find(o => o.value !== 'custom' && Number(o.value) === sp);
+        if (opt) {
+          spSel.value = opt.value;
+          document.getElementById('spesen-custom-wrap').classList.add('hidden');
+          document.getElementById('spesen-custom').value = '';
+        } else {
+          spSel.value = 'custom';
+          document.getElementById('spesen-custom-wrap').classList.remove('hidden');
+          document.getElementById('spesen-custom').value = sp;
+        }
+
+        // Zuschläge
+        const soActive = en ? (Number(en.so) > 0) : isSunday;
+        document.getElementById('zuschlag-so-check').checked = soActive;
+        document.getElementById('zuschlag-so-val').value = en?.so ? Number(en.so).toFixed(2) : '';
+        document.getElementById('zuschlag-ft').value = en?.ft || (hol && en && (en.t === 'Reise' || en.t === 'Linie') ? 'Feiertag 100%' : '');
+        document.getElementById('zuschlag-na').value = en?.na || '';
+
+        document.getElementById('btn-delete-entry').classList.toggle('hidden', !en);
+        updateEntryVisibility();
+        if (!en && isSunday) recalcSundayPreview(true);
+      }
+
+      async function saveCurrentEntry() {
+        const iso = document.getElementById('entry-date').value;
+        if (!iso) return;
+        const dt = parseDateISO(iso);
+        const yKey = String(dt.getFullYear());
+        if (!db.years[yKey]) {
+          db.years[yKey] = { year: dt.getFullYear(), carryOver: 0, createdAt: formatDateISO(today), entries: {} };
+        }
+        db.activeYear = dt.getFullYear();
+        ui.viewMonth = dt.getMonth();
+
+        const t = document.getElementById('entry-type').value;
+        const entry = { t };
+
+        if (t === 'Linie' || t === 'Kombi') {
+          if (document.getElementById('linie-von').value) entry.lv = document.getElementById('linie-von').value;
+          if (document.getElementById('linie-bis').value) entry.lb = document.getElementById('linie-bis').value;
+          if (document.getElementById('linie-art').value.trim()) entry.la = document.getElementById('linie-art').value.trim();
+          const ls = Number(document.getElementById('linie-std').value) || 0;
+          if (ls > 0) entry.ls = ls;
+        }
+        if (t === 'Reise' || t === 'Kombi') {
+          if (document.getElementById('reise-von').value) entry.rv = document.getElementById('reise-von').value;
+          if (document.getElementById('reise-bis').value) entry.rb = document.getElementById('reise-bis').value;
+          if (document.getElementById('reise-art').value.trim()) entry.ra = document.getElementById('reise-art').value.trim();
+          const re = Number(document.getElementById('reise-einsatz').value) || 0;
+          const rbs = Number(document.getElementById('reise-bezahlt').value) || 0;
+          if (re > 0) entry.re = re;
+          if (rbs > 0) entry.rbs = rbs;
+        }
+        if (t === 'Urlaub' || t === 'Feiertag' || t === 'Krank') {
+          entry.ls = Number(document.getElementById('pauschal-std').value) || 9;
+        }
+        if (t === 'Reise' || t === 'Linie' || t === 'Kombi') {
+          const spSel = document.getElementById('spesen-preset').value;
+          const sp = spSel === 'custom' ? (Number(document.getElementById('spesen-custom').value) || 0) : (Number(spSel) || 0);
+          if (sp > 0) entry.sp = sp;
+
+          if (document.getElementById('zuschlag-so-check').checked) {
+            const soVal = Number(document.getElementById('zuschlag-so-val').value) || 0;
+            if (soVal > 0) entry.so = soVal;
+          }
+          const ft = document.getElementById('zuschlag-ft').value.trim();
+          if (ft) entry.ft = ft;
+          const na = document.getElementById('zuschlag-na').value.trim();
+          if (na) entry.na = na;
+        }
+
+        db.years[yKey].entries[iso] = entry;
+        saveDB();
+        updateHeader();
+        document.getElementById('btn-delete-entry').classList.remove('hidden');
+        showToast('Tag gespeichert ✓');
+
+        // Optionaler Google Drive Sync
+        if (db.settings.gasUrl && db.settings.gasUrl.trim().startsWith('http')) {
+          try {
+            await fetch(db.settings.gasUrl.trim(), {
+              method: 'POST',
+              mode: 'no-cors',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'saveDay', date: iso, entry })
+            });
+          } catch (err) {
+            console.warn('Drive Sync Fehler:', err);
+          }
+        }
+      }
+
+      // =======================================================
+      // RUBRIK 3: PDF-VORSCHAU, EXPORT & CSV
+      // =======================================================
+      function buildPdfRows(yObj, monthIdx) {
+        const y = yObj.year;
+        const days = new Date(y, monthIdx + 1, 0).getDate();
+        const holidays = getBWHolidays(y);
+        const rows = [];
+        for (let d = 1; d <= days; d++) {
+          const iso = `${y}-${pad2(monthIdx + 1)}-${pad2(d)}`;
+          const dt = parseDateISO(iso);
+          const e = yObj.entries[iso];
+          const isPauschal = e && (e.t === 'Urlaub' || e.t === 'Feiertag' || e.t === 'Krank');
+          rows.push({
+            day: pad2(d),
+            wd: WD_SHORT[dt.getDay()],
+            isSun: dt.getDay() === 0,
+            hol: holidays[iso] || '',
+            kw: getISOWeek(dt),
+            lv: e?.lv || '',
+            la: isPauschal ? e.t : (e?.la || ''),
+            lb: e?.lb || '',
+            ls: e?.ls ? fmtNum(e.ls, 1) : '',
+            rv: e?.rv || '',
+            rb: e?.rb || '',
+            ra: (e?.t === 'Frei') ? 'Frei' : (e?.ra || ''),
+            re: e?.re ? fmtNum(e.re, 1) : '',
+            rbs: e?.rbs ? fmtNum(e.rbs, 1) : '',
+            sp: e?.sp ? fmtEuro(e.sp) : '',
+            so: e?.so ? fmtEuro(e.so) : '',
+            ft: e?.ft || '',
+            na: e?.na || ''
+          });
+        }
+        return rows;
+      }
+
+      function renderPdfPreview() {
+        const yObj = getActiveYearObj();
+        const stats = calcMonthSummary(yObj, ui.viewMonth);
+        const stdGesamt = calcCumulativeStdGesamt(yObj, ui.viewMonth);
+        const rows = buildPdfRows(yObj, ui.viewMonth);
+        const todayStr = `${pad2(today.getDate())}.${pad2(today.getMonth() + 1)}.${today.getFullYear()}`;
+
+        const trHtml = rows.map(r => `
+          <tr class="${r.isSun ? 'bg-blue-50' : (r.hol ? 'bg-red-50/50' : 'odd:bg-white even:bg-slate-50/40')} border-b border-slate-200">
+            <td class="p-1 text-center font-bold">${r.day}</td>
+            <td class="p-1 text-center ${r.isSun ? 'font-bold text-errRed' : ''}">${r.wd}</td>
+            <td class="p-1 text-slate-600">${r.hol}</td>
+            <td class="p-1 text-center text-slate-500">${r.kw}</td>
+            <td class="p-1 text-center border-l border-slate-200">${r.lv}</td>
+            <td class="p-1 font-medium">${r.la}</td>
+            <td class="p-1 text-center">${r.lb}</td>
+            <td class="p-1 text-right font-semibold">${r.ls}</td>
+            <td class="p-1 text-center border-l border-slate-200">${r.rv}</td>
+            <td class="p-1 text-center">${r.rb}</td>
+            <td class="p-1 font-medium">${r.ra}</td>
+            <td class="p-1 text-right">${r.re}</td>
+            <td class="p-1 text-right font-semibold">${r.rbs}</td>
+            <td class="p-1 text-right border-l border-slate-200 font-semibold">${r.sp}</td>
+            <td class="p-1 text-right">${r.so}</td>
+            <td class="p-1 text-center text-errRed font-semibold">${r.ft}</td>
+            <td class="p-1 text-right">${r.na}</td>
+          </tr>
+        `).join('');
+
+        document.getElementById('a4-preview-content').innerHTML = `
+          <div class="flex items-start justify-between border-b-2 border-navy pb-2 mb-2">
+            <div>
+              <h2 class="text-base font-extrabold text-navy">Arbeitsnachweis — ${db.settings.driverName || 'Fahrer'} — ${MONTHS[ui.viewMonth]} ${db.activeYear}</h2>
+            </div>
+            <div class="text-right text-[11px] text-slate-500">
+              Erstellt am ${todayStr} · Soll: ${stats.target} Std. · Satz: ${fmtEuro(db.settings.hourlyRate)}/h
+            </div>
+          </div>
+
+          <table class="w-full border-collapse text-[10.5px]">
+            <thead>
+              <tr class="bg-navy text-white">
+                <th class="p-1">Tag</th><th class="p-1">WT</th><th class="p-1 text-left">Feiertag</th><th class="p-1">KW</th>
+                <th class="p-1 border-l border-white/20" colspan="4">Vor + Nachmittag (Linie)</th>
+                <th class="p-1 border-l border-white/20" colspan="5">Reiseverkehr</th>
+                <th class="p-1 border-l border-white/20">Spesen</th>
+                <th class="p-1" colspan="3">Zuschläge</th>
+              </tr>
+              <tr class="bg-slate-200 text-slate-800 font-bold">
+                <th class="p-1"></th><th class="p-1"></th><th class="p-1"></th><th class="p-1"></th>
+                <th class="p-1 border-l border-slate-300">Von</th><th class="p-1 text-left">Art</th><th class="p-1">Bis</th><th class="p-1 text-right">Anz.Std</th>
+                <th class="p-1 border-l border-slate-300">Von</th><th class="p-1">Bis</th><th class="p-1 text-left">Art</th><th class="p-1 text-right">Einsatz</th><th class="p-1 text-right">Bezahlt</th>
+                <th class="p-1 text-right border-l border-slate-300">€</th>
+                <th class="p-1 text-right">So 30%</th><th class="p-1">FT 100%</th><th class="p-1 text-right">Nacht 25%</th>
+              </tr>
+            </thead>
+            <tbody>${trHtml}</tbody>
+            <tfoot>
+              <tr class="bg-slate-100 font-extrabold border-t-2 border-navy">
+                <td colspan="7" class="p-1.5 text-right">Summen:</td>
+                <td class="p-1.5 text-right">${fmtNum(stats.sumLinie, 1)}</td>
+                <td colspan="3"></td>
+                <td class="p-1.5 text-right">${fmtNum(stats.sumReiseEinsatz, 1)}</td>
+                <td class="p-1.5 text-right">${fmtNum(stats.sumReiseBezahlt, 1)}</td>
+                <td class="p-1.5 text-right border-l border-slate-300">${fmtEuro(stats.sumSpesen)}</td>
+                <td class="p-1.5 text-right">${fmtEuro(stats.sumSonntag)}</td>
+                <td colspan="2"></td>
+              </tr>
+            </tfoot>
+          </table>
+
+          <div class="mt-3 grid grid-cols-3 gap-3 bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-[11px]">
+            <div class="space-y-0.5">
+              <div class="flex justify-between"><span>Total:</span><strong>${fmtNum(stats.total, 1)} Std.</strong></div>
+              <div class="flex justify-between"><span>bezahlt (${stats.target}):</span><strong>${fmtNum(stats.target, 1)} Std.</strong></div>
+              <div class="flex justify-between"><span>offen:</span><strong class="${stats.offen >= 0 ? 'text-saveGreen' : 'text-errRed'}">${fmtSigned(stats.offen, 1)} Std.</strong></div>
+            </div>
+            <div class="space-y-0.5 border-l border-slate-300 pl-3">
+              <div class="flex justify-between"><span>Vortrag Vorjahr:</span><strong>${fmtSigned(yObj.carryOver, 1)} Std.</strong></div>
+              <div class="flex justify-between"><span>Std-Gesamt:</span><strong class="${stdGesamt >= 0 ? 'text-saveGreen' : 'text-errRed'}">${fmtSigned(stdGesamt, 1)} Std.</strong></div>
+            </div>
+            <div class="space-y-0.5 border-l border-slate-300 pl-3">
+              <div class="flex justify-between"><span>Spesen gesamt:</span><strong>${fmtEuro(stats.sumSpesen)}</strong></div>
+              <div class="flex justify-between"><span>Sonntagszuschlag:</span><strong>${fmtEuro(stats.sumSonntag)}</strong></div>
+              <div class="flex justify-between text-saveGreen"><span>Gesamt €:</span><strong>${fmtEuro(stats.sumSpesen + stats.sumSonntag)}</strong></div>
+            </div>
+          </div>
+
+          <div class="mt-6 flex justify-between text-[11px] text-slate-600">
+            <div class="w-48 border-t border-slate-400 pt-1">Datum: ${todayStr}</div>
+            <div class="w-60 border-t border-slate-400 pt-1">Unterschrift Fahrer (${db.settings.driverName || 'Fahrer'})</div>
+          </div>
+        `;
+      }
+
+      function getFilename(ext) {
+        const clean = (db.settings.driverName || 'Fahrer').replace(/[^a-zA-Z0-9äöüÄÖÜß_-]/g, '_');
+        return `Arbeitsnachweis_${clean}_${MONTHS[ui.viewMonth]}_${db.activeYear}.${ext}`;
+      }
+
+      function downloadPdf() {
+        const el = document.getElementById('a4-preview-content');
+        if (typeof window.html2pdf === 'undefined') {
+          showToast('Offline: Druckansicht wird geöffnet...', true);
+          window.print();
+          return;
+        }
+        showToast('PDF wird erstellt...');
+        window.html2pdf().set({
+          margin: 6,
+          filename: getFilename('pdf'),
+          image: { type: 'jpeg', quality: 0.98 },
+          html2canvas: { scale: 2, useCORS: true },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
+        }).from(el).save();
+      }
+
+      async function sharePdf() {
+        const yObj = getActiveYearObj();
+        const stats = calcMonthSummary(yObj, ui.viewMonth);
+        const stdGesamt = calcCumulativeStdGesamt(yObj, ui.viewMonth);
+        const subject = `Arbeitsnachweis ${MONTHS[ui.viewMonth]} ${db.activeYear} – ${db.settings.driverName || 'Fahrer'}`;
+        const body = `Hallo,\n\nanbei mein Arbeitsnachweis für ${MONTHS[ui.viewMonth]} ${db.activeYear}:\n` +
+          `- Total: ${fmtNum(stats.total, 1)} Std.\n` +
+          `- Offen: ${fmtSigned(stats.offen, 1)} Std.\n` +
+          `- Std-Gesamt: ${fmtSigned(stdGesamt, 1)} Std.\n` +
+          `- Spesen: ${fmtEuro(stats.sumSpesen)}\n` +
+          `- Sonntagszuschlag: ${fmtEuro(stats.sumSonntag)}\n\nViele Grüße\n${db.settings.driverName || 'Fahrer'}`;
+
+        try {
+          if (typeof window.html2pdf !== 'undefined' && navigator.share && navigator.canShare) {
+            const el = document.getElementById('a4-preview-content');
+            const blob = await window.html2pdf().set({
+              margin: 6,
+              image: { type: 'jpeg', quality: 0.95 },
+              html2canvas: { scale: 2 },
+              jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
+            }).from(el).outputPdf('blob');
+            const file = new File([blob], getFilename('pdf'), { type: 'application/pdf' });
+            if (navigator.canShare({ files: [file] })) {
+              await navigator.share({ title: subject, text: body, files: [file] });
+              return;
+            }
+          }
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+        window.location.href = `mailto:${encodeURIComponent(db.settings.employerEmail || '')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      }
+
+      function downloadCsv() {
+        const rows = buildPdfRows(getActiveYearObj(), ui.viewMonth);
+        const head = ['Tag','WT','Feiertag','KW','L-Von','Linie','L-Bis','L-Std','R-Von','R-Bis','Reise','Einsatz','Bezahlt','Spesen','So 30%','FT 100%','Nacht 25%'];
+        const lines = [head.join(';')];
+        rows.forEach(r => {
+          lines.push([r.day,r.wd,r.hol,r.kw,r.lv,r.la,r.lb,r.ls,r.rv,r.rb,r.ra,r.re,r.rbs,r.sp,r.so,r.ft,r.na]
+            .map(v => `"${String(v).replace(/"/g, '""')}"`).join(';'));
+        });
+        const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = getFilename('csv');
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('CSV heruntergeladen ✓');
+      }
+
+      function downloadJsonBackup(filenameSuffix = '') {
+        const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `BusZeit_Backup_${filenameSuffix || db.activeYear}_${formatDateISO(today)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Backup gespeichert ✓');
+      }
+
+      // =======================================================
+      // EINSTELLUNGEN & NEUES ARBEITSJAHR STARTEN
+      // =======================================================
+      function openSettingsModal() {
+        const yObj = getActiveYearObj();
+        const decBalance = calcCumulativeStdGesamt(yObj, 11);
+
+        document.getElementById('set-active-year-badge').textContent = String(db.activeYear);
+        document.getElementById('set-dec-year-label').textContent = String(db.activeYear);
+        const decEl = document.getElementById('set-dec-balance');
+        decEl.textContent = `${fmtSigned(decBalance, 1)} Std.`;
+        decEl.className = `text-xl font-extrabold ${decBalance >= 0 ? 'text-saveGreen' : 'text-errRed'}`;
+        document.getElementById('btn-new-year-num').textContent = String(db.activeYear + 1);
+
+        const ySel = document.getElementById('set-year-switch');
+        ySel.innerHTML = '';
+        Object.keys(db.years).sort((a, b) => Number(b) - Number(a)).forEach(yKey => {
+          const opt = document.createElement('option');
+          opt.value = yKey;
+          const cnt = Object.keys(db.years[yKey].entries || {}).length;
+          opt.textContent = `Arbeitsjahr ${yKey} (${cnt} Einträge)`;
+          if (Number(yKey) === db.activeYear) opt.selected = true;
+          ySel.appendChild(opt);
+        });
+
+        document.getElementById('set-driver').value = db.settings.driverName || '';
+        document.getElementById('set-email').value = db.settings.employerEmail || '';
+        document.getElementById('set-target').value = db.settings.targetHours ?? 190;
+        document.getElementById('set-rate').value = db.settings.hourlyRate ?? 23.5;
+        document.getElementById('set-vac-hours').value = db.settings.defaultVacationHours ?? 9;
+        document.getElementById('set-carryover').value = yObj.carryOver ?? 0;
+        document.getElementById('set-gas-url').value = db.settings.gasUrl || '';
+        document.getElementById('set-sheet-url').value = db.settings.sheetUrl || '';
+        document.getElementById('gas-code-box').value = GAS_SCRIPT_TEMPLATE;
+        updateRateHint();
+
+        document.getElementById('settings-modal').classList.remove('hidden');
+      }
+
+      function updateRateHint() {
+        const r = Number(document.getElementById('set-rate').value) || 0;
+        document.getElementById('set-rate-hint').textContent = `30% So-Zuschlag = ${fmtEuro(r * 0.30)}/Std.`;
+      }
+
+      function openNewYearModal() {
+        const curY = db.activeYear;
+        const nextY = curY + 1;
+        const decBalance = calcCumulativeStdGesamt(getActiveYearObj(), 11);
+
+        document.getElementById('ny-year').value = nextY;
+        document.getElementById('ny-carryover').value = Number(decBalance.toFixed(2));
+        document.getElementById('ny-info-year').textContent = String(nextY);
+        document.getElementById('ny-old-year-label').textContent = String(curY);
+        document.getElementById('ny-backup-year').textContent = String(curY);
+        document.getElementById('ny-confirm-year').textContent = String(nextY);
+        document.getElementById('ny-keep-archive').checked = true;
+
+        document.getElementById('new-year-modal').classList.remove('hidden');
+      }
+
+      async function executeNewYear() {
+        const newYear = parseInt(document.getElementById('ny-year').value, 10);
+        if (!newYear || newYear < 2000 || newYear > 2100) {
+          showToast('Bitte ein gültiges Jahr eingeben', true);
+          return;
+        }
+        const carryOver = Number(document.getElementById('ny-carryover').value) || 0;
+        const keepArchive = document.getElementById('ny-keep-archive').checked;
+        const oldYear = db.activeYear;
+
+        if (!keepArchive) {
+          delete db.years[String(oldYear)];
+        }
+        db.years[String(newYear)] = {
+          year: newYear,
+          carryOver,
+          createdAt: formatDateISO(today),
+          entries: {}
+        };
+        db.activeYear = newYear;
+        saveDB();
+
+        ui.viewMonth = (today.getFullYear() === newYear) ? today.getMonth() : 0;
+        ui.selectedDate = (today.getFullYear() === newYear) ? formatDateISO(today) : `${newYear}-01-01`;
+
+        document.getElementById('new-year-modal').classList.add('hidden');
+        document.getElementById('settings-modal').classList.add('hidden');
+        updateHeader();
+        switchTab('dashboard');
+        showToast(`Neues Arbeitsjahr ${newYear} angelegt (Vortrag: ${fmtSigned(carryOver, 1)} Std.) ✓`);
+
+        // Optional: Neue Google-Tabelle auf Google Drive anlegen
+        if (db.settings.gasUrl && db.settings.gasUrl.trim().startsWith('http')) {
+          try {
+            await fetch(db.settings.gasUrl.trim(), {
+              method: 'POST',
+              mode: 'no-cors',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                action: 'newYear',
+                year: newYear,
+                carryOver,
+                driverName: db.settings.driverName,
+                targetHours: db.settings.targetHours,
+                hourlyRate: db.settings.hourlyRate
+              })
+            });
+            showToast(`Neue Google-Tabelle für ${newYear} wird auf Drive erstellt ☁️`);
+          } catch (err) {
+            console.warn('Drive newYear Fehler:', err);
+          }
+        }
+      }
+
+      // =======================================================
+      // EVENT LISTENER
+      // =======================================================
+      function initEvents() {
+        // Bottom Nav
+        document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+
+        // Header
+        document.getElementById('btn-open-settings').onclick = openSettingsModal;
+        document.getElementById('btn-header-year').onclick = openSettingsModal;
+        document.getElementById('header-prev-month').onclick = () => {
+          ui.viewMonth = (ui.viewMonth + 11) % 12;
+          updateHeader();
+          if (ui.tab === 'dashboard') renderDashboard();
+          if (ui.tab === 'pdf') renderPdfPreview();
+        };
+        document.getElementById('header-next-month').onclick = () => {
+          ui.viewMonth = (ui.viewMonth + 1) % 12;
+          updateHeader();
+          if (ui.tab === 'dashboard') renderDashboard();
+          if (ui.tab === 'pdf') renderPdfPreview();
+        };
+        document.getElementById('header-today-btn').onclick = () => {
+          if (db.years[String(today.getFullYear())]) {
+            db.activeYear = today.getFullYear();
+            ui.viewMonth = today.getMonth();
+            ui.selectedDate = formatDateISO(today);
+          } else {
+            ui.viewMonth = 0;
+            ui.selectedDate = `${db.activeYear}-01-01`;
+          }
+          updateHeader();
+          if (ui.tab === 'dashboard') renderDashboard();
+          if (ui.tab === 'entry') loadEntryForm(ui.selectedDate);
+          if (ui.tab === 'pdf') renderPdfPreview();
+        };
+
+        // Quick Button
+        document.getElementById('btn-quick-today').onclick = () => {
+          ui.selectedDate = (today.getFullYear() === db.activeYear) ? formatDateISO(today) : `${db.activeYear}-${pad2(ui.viewMonth + 1)}-01`;
+          switchTab('entry');
+        };
+
+        // Entry Navigation & Felder
+        document.getElementById('entry-date').addEventListener('change', e => { if (e.target.value) loadEntryForm(e.target.value); });
+        document.getElementById('entry-prev-day').onclick = () => loadEntryForm(formatDateISO(addDays(parseDateISO(ui.selectedDate), -1)));
+        document.getElementById('entry-next-day').onclick = () => loadEntryForm(formatDateISO(addDays(parseDateISO(ui.selectedDate), 1)));
+        document.getElementById('entry-type').addEventListener('change', updateEntryVisibility);
+
+        // Linie Vorlage
+        document.getElementById('linie-preset').addEventListener('change', e => {
+          const v = e.target.value;
+          if (v === '__custom__') { document.getElementById('linie-art').focus(); return; }
+          const tpl = LINE_TEMPLATES[v];
+          if (tpl) {
+            document.getElementById('linie-art').value = tpl.la;
+            document.getElementById('linie-von').value = tpl.lv;
+            document.getElementById('linie-bis').value = tpl.lb;
+            document.getElementById('linie-std').value = tpl.ls;
+            document.getElementById('spesen-preset').value = String(tpl.sp);
+            document.getElementById('spesen-custom-wrap').classList.add('hidden');
+            recalcSundayPreview(true);
+          }
+        });
+
+        // Linie Von/Bis Auto-Dauer
+        const onLinieTime = () => {
+          const hrs = calcDurationHours(document.getElementById('linie-von').value, document.getElementById('linie-bis').value);
+          if (hrs > 0) {
+            document.getElementById('linie-std').value = hrs;
+            recalcSundayPreview(true);
+          }
+        };
+        document.getElementById('linie-von').addEventListener('change', onLinieTime);
+        document.getElementById('linie-bis').addEventListener('change', onLinieTime);
+
+        // Reise Vorlage & Von/Bis
+        document.getElementById('reise-preset').addEventListener('change', e => {
+          const v = e.target.value;
+          const inp = document.getElementById('reise-art');
+          if (v === '__custom__') { inp.value = ''; inp.focus(); }
+          else if (v) inp.value = v;
+        });
+        const onReiseTime = () => {
+          const hrs = calcDurationHours(document.getElementById('reise-von').value, document.getElementById('reise-bis').value);
+          if (hrs > 0) {
+            document.getElementById('reise-einsatz').value = hrs;
+            document.getElementById('reise-bezahlt').value = hrs;
+            recalcSundayPreview(true);
+          }
+        };
+        document.getElementById('reise-von').addEventListener('change', onReiseTime);
+        document.getElementById('reise-bis').addEventListener('change', onReiseTime);
+
+        // Stepper
+        document.querySelectorAll('[data-step-target]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const el = document.getElementById(btn.dataset.stepTarget);
+            const next = Math.max(0, Math.min(24, Math.round(((Number(el.value) || 0) + Number(btn.dataset.step)) * 2) / 2));
+            el.value = next;
+            recalcSundayPreview(true);
+          });
+        });
+
+        // Spesen & Zuschläge
+        document.getElementById('spesen-preset').addEventListener('change', e => {
+          document.getElementById('spesen-custom-wrap').classList.toggle('hidden', e.target.value !== 'custom');
+        });
+        document.getElementById('zuschlag-so-check').addEventListener('change', () => recalcSundayPreview(true));
+        document.getElementById('reise-bezahlt').addEventListener('input', () => recalcSundayPreview(true));
+        document.getElementById('linie-std').addEventListener('input', () => recalcSundayPreview(true));
+
+        // Speichern & Löschen
+        document.getElementById('btn-save-entry').onclick = saveCurrentEntry;
+        document.getElementById('btn-delete-entry').onclick = () => {
+          showConfirm('Eintrag löschen', `Eintrag für ${ui.selectedDate} wirklich löschen?`, () => {
+            const yKey = String(parseDateISO(ui.selectedDate).getFullYear());
+            if (db.years[yKey]) delete db.years[yKey].entries[ui.selectedDate];
+            saveDB();
+            loadEntryForm(ui.selectedDate);
+            showToast('Eintrag gelöscht');
+          });
+        };
+
+        // PDF & Export
+        document.getElementById('btn-pdf-download').onclick = downloadPdf;
+        document.getElementById('btn-pdf-share').onclick = sharePdf;
+        document.getElementById('btn-csv-download').onclick = downloadCsv;
+
+        // Einstellungen Modal
+        document.getElementById('btn-close-settings').onclick = () => document.getElementById('settings-modal').classList.add('hidden');
+        document.getElementById('set-rate').addEventListener('input', updateRateHint);
+        document.getElementById('set-year-switch').addEventListener('change', e => {
+          db.activeYear = Number(e.target.value);
+          saveDB();
+          ui.viewMonth = (today.getFullYear() === db.activeYear) ? today.getMonth() : 0;
+          ui.selectedDate = (today.getFullYear() === db.activeYear) ? formatDateISO(today) : `${db.activeYear}-01-01`;
+          openSettingsModal();
+          updateHeader();
+          if (ui.tab === 'dashboard') renderDashboard();
+          if (ui.tab === 'pdf') renderPdfPreview();
+        });
+
+        document.getElementById('btn-save-settings').onclick = () => {
+          db.settings.driverName = document.getElementById('set-driver').value.trim() || 'Fahrer';
+          db.settings.employerEmail = document.getElementById('set-email').value.trim();
+          db.settings.targetHours = Number(document.getElementById('set-target').value) || 190;
+          db.settings.hourlyRate = Number(document.getElementById('set-rate').value) || 23.5;
+          db.settings.defaultVacationHours = Number(document.getElementById('set-vac-hours').value) || 9;
+          db.settings.gasUrl = document.getElementById('set-gas-url').value.trim();
+          db.settings.sheetUrl = document.getElementById('set-sheet-url').value.trim();
+          getActiveYearObj().carryOver = Number(document.getElementById('set-carryover').value) || 0;
+          saveDB();
+          document.getElementById('settings-modal').classList.add('hidden');
+          updateHeader();
+          if (ui.tab === 'dashboard') renderDashboard();
+          if (ui.tab === 'pdf') renderPdfPreview();
+          showToast('Einstellungen gespeichert ✓');
+        };
+
+        // Neues Arbeitsjahr Modal
+        document.getElementById('btn-open-new-year').onclick = openNewYearModal;
+        document.getElementById('btn-close-new-year').onclick = () => document.getElementById('new-year-modal').classList.add('hidden');
+        document.getElementById('btn-ny-cancel').onclick = () => document.getElementById('new-year-modal').classList.add('hidden');
+        document.getElementById('ny-year').addEventListener('input', e => {
+          const val = e.target.value || '';
+          document.getElementById('ny-info-year').textContent = val;
+          document.getElementById('ny-confirm-year').textContent = val;
+        });
+        document.getElementById('btn-ny-backup').onclick = () => downloadJsonBackup(String(db.activeYear));
+        document.getElementById('btn-ny-confirm').onclick = executeNewYear;
+
+        // Google Apps Script kopieren
+        document.getElementById('btn-copy-gas').onclick = () => {
+          const box = document.getElementById('gas-code-box');
+          box.select();
+          document.execCommand('copy');
+          showToast('Apps Script Code kopiert ✓');
+        };
+
+        // Drive Sync Buttons
+        document.getElementById('btn-drive-load').onclick = async () => {
+          const url = document.getElementById('set-gas-url').value.trim();
+          if (!url.startsWith('http')) { showToast('Bitte zuerst Web-App-URL eintragen', true); return; }
+          try {
+            const res = await fetch(`${url}?action=loadYear&year=${db.activeYear}`);
+            const data = await res.json();
+            if (data && data.entries) {
+              getActiveYearObj().entries = data.entries;
+              saveDB();
+              showToast(`Jahr ${db.activeYear} aus Google Drive geladen ✓`);
+              renderDashboard();
+            }
+          } catch {
+            showToast('Laden fehlgeschlagen (URL/Berechtigung prüfen)', true);
+          }
+        };
+        document.getElementById('btn-drive-push').onclick = async () => {
+          const url = document.getElementById('set-gas-url').value.trim();
+          if (!url.startsWith('http')) { showToast('Bitte zuerst Web-App-URL eintragen', true); return; }
+          const entries = getActiveYearObj().entries;
+          const keys = Object.keys(entries);
+          showToast(`Sende ${keys.length} Einträge an Google Drive...`);
+          try {
+            for (const date of keys) {
+              await fetch(url, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'saveDay', date, entry: entries[date] }) });
+            }
+            showToast('Synchronisation abgeschlossen ✓');
+          } catch {
+            showToast('Fehler beim Senden', true);
+          }
+        };
+
+        // Backup, Import & Reset
+        document.getElementById('btn-export-json').onclick = () => downloadJsonBackup();
+        document.getElementById('input-import-json').addEventListener('change', e => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const parsed = JSON.parse(reader.result);
+              if (parsed && parsed.years && parsed.activeYear) {
+                db = parsed;
+                saveDB();
+                document.getElementById('settings-modal').classList.add('hidden');
+                switchTab('dashboard');
+                showToast('Backup erfolgreich importiert ✓');
+              } else {
+                showToast('Ungültige Backup-Datei', true);
+              }
+            } catch {
+              showToast('Fehler beim Lesen der Datei', true);
+            }
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        });
+
+        document.getElementById('input-import-csv').addEventListener('change', e => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            const lines = String(reader.result).split(/\r?\n/).filter(Boolean);
+            let imported = 0;
+            const yObj = getActiveYearObj();
+            for (let i = 1; i < lines.length; i++) {
+              const cols = lines[i].split(';').map(c => c.replace(/^"|"$/g, '').trim());
+              const day = parseInt(cols[0], 10);
+              if (!day || day < 1 || day > 31) continue;
+              const iso = `${db.activeYear}-${pad2(ui.viewMonth + 1)}-${pad2(day)}`;
+              const num = s => parseFloat(String(s || '').replace(',', '.').replace(/[^\d.-]/g, '')) || 0;
+              const ls = num(cols[7]), rbs = num(cols[12]), re = num(cols[11]), sp = num(cols[13]), so = num(cols[14]);
+              const la = cols[5] || '', ra = cols[10] || '';
+              if (!ls && !rbs && !la && !ra) continue;
+              let t = 'Reise';
+              if (ra === 'Frei') t = 'Frei';
+              else if (la === 'Urlaub' || ra === 'Urlaub') t = 'Urlaub';
+              else if (la === 'Feiertag' || ra === 'Feiertag') t = 'Feiertag';
+              else if (la === 'Krank' || ra === 'Krank') t = 'Krank';
+              else if (ls > 0 && rbs > 0) t = 'Kombi';
+              else if (ls > 0) t = 'Linie';
+              yObj.entries[iso] = {
+                t, lv: cols[4]||undefined, la: (t==='Linie'||t==='Kombi')?la:undefined, lb: cols[6]||undefined, ls: ls||undefined,
+                rv: cols[8]||undefined, rb: cols[9]||undefined, ra: (t==='Reise'||t==='Kombi')?ra:undefined,
+                re: re||undefined, rbs: rbs||undefined, sp: sp||undefined, so: so||undefined, ft: cols[15]||undefined, na: cols[16]||undefined
+              };
+              imported++;
+            }
+            saveDB();
+            document.getElementById('settings-modal').classList.add('hidden');
+            renderDashboard();
+            showToast(`${imported} Tage in ${MONTHS[ui.viewMonth]} ${db.activeYear} importiert ✓`);
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        });
+
+        document.getElementById('btn-reset-2026').onclick = () => {
+          showConfirm('Auf 2026 zurücksetzen', 'Alle Änderungen werden überschrieben und die originalen 2026-Daten (327 Einträge, Vortrag +66,0 Std.) wiederhergestellt.', () => {
+            db = createDefaultData();
+            saveDB();
+            ui.viewMonth = (today.getFullYear() === 2026) ? today.getMonth() : 11;
+            ui.selectedDate = (today.getFullYear() === 2026) ? formatDateISO(today) : '2026-12-20';
+            document.getElementById('settings-modal').classList.add('hidden');
+            switchTab('dashboard');
+            showToast('2026-Originaldaten wiederhergestellt ✓');
+          });
+        };
+      }
+
+      // =======================================================
+      // START
+      // =======================================================
+      initEvents();
+      switchTab('dashboard');
+    })();
+  </script>
+</body>
+</html>
